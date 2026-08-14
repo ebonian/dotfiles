@@ -3,12 +3,12 @@
   pkgs,
   ...
 }: let
-  dev = import inputs.nixpkgs-dev {
+  editors = import inputs.nixpkgs-editors {
     system = pkgs.system;
     config.allowUnfree = true;
   };
 in {
-  home.packages = [dev.zed-editor-fhs];
+  home.packages = [editors.zed-editor-fhs];
 
   home.file.".config/zed/settings.json" = {
     text = builtins.toJSON {

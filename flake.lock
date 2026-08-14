@@ -716,6 +716,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-editors": {
+      "locked": {
+        "lastModified": 1786599213,
+        "narHash": "sha256-yNJd40f11EzXBjSByCB7IPpeFFAdeoSKKM67dGkfFoU=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "0e251e24a4f24e036a084b6b4b2d2491af4167f4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "0e251e24a4f24e036a084b6b4b2d2491af4167f4",
+        "type": "github"
+      }
+    },
     "nixpkgs-productivity": {
       "locked": {
         "lastModified": 1771008912,
@@ -812,6 +828,7 @@
         "nixpkgs-brave": "nixpkgs-brave",
         "nixpkgs-claude": "nixpkgs-claude",
         "nixpkgs-dev": "nixpkgs-dev",
+        "nixpkgs-editors": "nixpkgs-editors",
         "nixpkgs-productivity": "nixpkgs-productivity",
         "nixpkgs-unstable": "nixpkgs-unstable"
       }

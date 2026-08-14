@@ -8,6 +8,10 @@
     nixpkgs-claude.url = "github:nixos/nixpkgs/2f388e38b124530c4eac5e1766885c8391d84d82";
     nixpkgs-brave.url = "github:nixos/nixpkgs/nixos-unstable";
     nixpkgs-productivity.url = "github:nixos/nixpkgs/nixos-unstable";
+    # Pinned to the commit carrying vscodium 1.126.04524 / zed-editor 1.14.2.
+    # Kept separate from nixpkgs-dev so bumping the editors doesn't drag the
+    # whole dev toolchain (codex, opencode, cursor, bun, gh, ...) along.
+    nixpkgs-editors.url = "github:nixos/nixpkgs/0e251e24a4f24e036a084b6b4b2d2491af4167f4";
 
     hyprland.url = "github:hyprwm/Hyprland";
     hyprpaper.url = "github:hyprwm/hyprpaper";
@@ -26,6 +30,7 @@
     nixpkgs-claude,
     nixpkgs-brave,
     nixpkgs-productivity,
+    nixpkgs-editors,
     home-manager,
     hyprland,
     hyprpaper,
