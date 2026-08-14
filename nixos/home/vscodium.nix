@@ -3,19 +3,63 @@
   pkgs,
   ...
 }: let
-  dev = import inputs.nixpkgs-dev {
+  editors = import inputs.nixpkgs-editors {
     system = pkgs.system;
     config.allowUnfree = true;
+  };
+
+  # Remote-SSH for VSCodium.
+  #
+  # VSCodium cannot use Microsoft's ms-vscode-remote.remote-ssh: it is published
+  # only to MS's own marketplace (VSCodium ships Open VSX) and its licence
+  # restricts it to official VS Code builds. jeanp413.open-remote-ssh is the
+  # Open VSX equivalent and registers the same `ssh-remote` authority resolver,
+  # so the "Open Remote Window" (><) button works.
+  #
+  # Built from the Open VSX .vsix by hand because nixpkgs has no
+  # vscode-extensions.jeanp413.open-remote-ssh, and vscode-utils'
+  # buildVscodeMarketplaceExtension hardcodes the MS marketplace URL.
+  #
+  # On connect it downloads a matching vscodium-reh-linux-x64-<version>.tar.gz
+  # onto the remote host, so this only works while VSCodium's version (pinned via
+  # nixpkgs-editors in flake.nix) has a published REH build.
+  open-remote-ssh = editors.vscode-utils.buildVscodeExtension rec {
+    pname = "open-remote-ssh";
+    version = "0.3.1";
+
+    vscodeExtPublisher = "jeanp413";
+    vscodeExtName = "open-remote-ssh";
+    vscodeExtUniqueId = "${vscodeExtPublisher}.${vscodeExtName}";
+
+    src = pkgs.fetchurl {
+      url = "https://open-vsx.org/api/${vscodeExtPublisher}/${vscodeExtName}/${version}/file/${vscodeExtUniqueId}-${version}.vsix";
+      name = "${vscodeExtPublisher}-${vscodeExtName}-${version}.vsix";
+      hash = "sha256-xvFrIlq4aSXyvZ6Mxbox5hSXjM+hIPFQm99umeW+8T8=";
+    };
+
+    meta = {
+      description = "Remote development over SSH for VSCodium";
+      homepage = "https://github.com/jeanp413/open-remote-ssh";
+      license = pkgs.lib.licenses.mit;
+      platforms = pkgs.lib.platforms.all;
+    };
   };
 in {
   programs.vscode = {
     enable = true;
-    package = dev.vscodium-fhs;
+    package = editors.vscodium-fhs;
 
     # Keep the extensions directory managed manually (mutable) so extensions
     # installed via the GUI — and auto-updaters like claude-code/supermaven —
-    # keep working untouched. Only settings are declarative.
+    # keep working untouched.
+    #
+    # With mutableExtensionsDir = true and only the default profile in use,
+    # home-manager symlinks each *declared* extension in individually rather
+    # than replacing the whole directory, so the list below and the GUI-managed
+    # extensions coexist. Only declare things that must survive a fresh install.
     mutableExtensionsDir = true;
+
+    profiles.default.extensions = [open-remote-ssh];
 
     # Declarative settings.json. Dotted keys are quoted so they stay flat JSON
     # keys rather than being expanded into nested objects.
@@ -52,8 +96,11 @@ in {
       };
       "workbench.colorTheme" = "AMOLED";
       "svelte.enable-ts-plugin" = true;
+      # Skips open-remote-ssh's platform-detection round trip on connect.
+      # Keys are ~/.ssh/config host aliases (see nixos/home/ssh or ~/.ssh/config).
       "remote.SSH.remotePlatform" = {
-        "pi@192.168.31.142" = "linux";
+        "poon-wsl" = "linux";
+        "poon-pc-wsl" = "linux";
       };
       "editor.minimap.enabled" = false;
       "workbench.activityBar.location" = "top";
