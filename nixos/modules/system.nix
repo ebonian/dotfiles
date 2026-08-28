@@ -124,12 +124,12 @@
       CPU_SCALING_MIN_FREQ_ON_BAT = 400000;
       CPU_SCALING_MAX_FREQ_ON_BAT = 1800000; # Cap at 1.8GHz on battery to save power
 
-      # Auto-switch ASUS platform profile by power source (caps package TDP).
-      # NOTE: asusd also manages platform_profile; TLP re-asserts these on every
-      # AC<->battery transition, so a manual `asusctl profile -P` holds only until
-      # the next power event. If they ever fight, drop these two lines.
-      PLATFORM_PROFILE_ON_AC = "balanced";
-      PLATFORM_PROFILE_ON_BAT = "quiet";
+      # PLATFORM_PROFILE_ON_AC/_ON_BAT dropped 2026-08-27 -- they did fight, exactly
+      # as the note here predicted. Every `tlp ac` re-asserted platform_profile,
+      # asusd's watch_platform_profile fired in response, and asusd then failed to
+      # set the governor (EPERM): 367 profile events and 119 errors in the 2h45m
+      # before an unclean power-off. asusd owns platform_profile alone now, so a
+      # manual `asusctl profile -P` also survives power-source changes.
 
       CPU_MIN_PERF_ON_AC = 0;
       CPU_MAX_PERF_ON_AC = 100;
@@ -144,6 +144,56 @@
       # resume, conflicting with the user's runtime choice.
     };
   };
+
+  # USB-C PD charging is invisible to TLP on this machine.
+  #
+  # The GA403's ACPI AC object (ACAD, ACPI0003) only tracks the barrel jack, so
+  # it reports online=0 while the laptop charges over USB-C PD. The ucsi-source
+  # power supplies that *would* report the PD contract read all-zero too, because
+  # the EC's UCSI interface times out (ucsi_acpi ... -110). TLP has no working
+  # AC signal on the USB-C path and falls back to its _ON_BAT profile on mains,
+  # pinning the CPU to 1.8 GHz / 30% perf / no boost and letting asusd drop the
+  # package limit to 5 W.
+  #
+  # BAT1's own charge status is accurate on both power paths, so drive TLP from
+  # that instead. Verify with `tlp-stat -s` (Mode should read "AC" while charging).
+  systemd.services.tlp-power-source-sync = {
+    description = "Sync TLP AC/battery mode with BAT1 charge status (USB-C PD workaround)";
+    wantedBy = ["multi-user.target"];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = pkgs.writeShellScript "tlp-power-source-sync" ''
+        # Let TLP's own udev rule reach its (wrong) verdict first, then override.
+        sleep 2
+        status=$(cat /sys/class/power_supply/BAT1/status 2>/dev/null || echo Unknown)
+        case "$status" in
+          Charging | Full | "Not charging") mode=ac ;;
+          Discharging) mode=bat ;;
+          *) exit 0 ;;
+        esac
+
+        # Debounce. The udev rule below fires on every BAT1 "change" uevent, and the
+        # kernel emits one per 1% capacity tick -- roughly every 45 s while charging,
+        # 79 runs in 2h45m on 2026-08-27. Re-applying the same profile on each tick
+        # is pure churn. TLP records the mode it last applied in /run/tlp/manual_mode
+        # (0 = AC, 1 = battery); skip when it already matches. Reading TLP's own state
+        # rather than our own bookkeeping means a reset elsewhere (`tlp auto` on
+        # resume, say) still gets corrected on the next uevent.
+        case "$(cat /run/tlp/manual_mode 2>/dev/null)" in
+          0) current=ac ;;
+          1) current=bat ;;
+          *) current=none ;;
+        esac
+        [ "$current" = "$mode" ] && exit 0
+
+        exec ${pkgs.tlp}/bin/tlp "$mode"
+      '';
+    };
+  };
+
+  services.udev.extraRules = ''
+    SUBSYSTEM=="power_supply", ACTION=="change", KERNEL=="BAT1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="tlp-power-source-sync.service"
+  '';
 
   # Enable asusctl
   services.asusd = {
