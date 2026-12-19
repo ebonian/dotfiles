@@ -1,140 +1,108 @@
 # NixOS Dotfiles
 
-Personal NixOS configuration with Hyprland, managed using flakes and home-manager.
+NixOS + Hyprland for one or more machines, managed with flakes and home-manager.
 
-## System Overview
+| Host | Machine |
+|---|---|
+| `poon-nixos` | ASUS ROG Zephyrus G14 (GA403UV), AMD iGPU + RTX 4060 |
 
-- **Host**: poon-nixos
-- **WM**: Hyprland
-- **Shell**: zsh with various configurations
-- **Editor**: Neovim, Cursor (FHS-wrapped)
+## Everyday commands
 
-## Quick Start
-
-### Build and Switch
+The repo ships a `justfile` (`just` is installed system-wide). Run `just` to list
+the recipes.
 
 ```bash
-# Rebuild system configuration
-sudo nixos-rebuild switch --flake .#poon-nixos
+just rebuild            # sudo nixos-rebuild switch --flake .#$(hostname)
+just build              # build only, then show what would change
+just check              # evaluate every host without building
+just update             # list the inputs by update tier
+just update <input>     # update one input, e.g. just update nixpkgs-unstable
+just pin <input> <sha>  # re-pin a per-app input to a nixpkgs commit
+just fmt                # format all Nix files with alejandra
+just clean              # pick old builds to delete (arrows + space) or wipe all old ones
 ```
 
-### Update Flake Inputs
-
-```bash
-# Update all inputs
-nix flake update
-
-# Update specific input only
-nix flake lock --update-input <input-name>
-```
-
-## Updating Specific Packages Independently
-
-Sometimes you want to update a single package without updating everything else. This is useful for applications like Cursor that you want to keep up-to-date independently from your other packages.
-
-### How It Works
-
-By creating a separate flake input for a specific package, you can update it independently. Here's how it's set up for Cursor:
-
-**1. In `flake.nix`, add a separate input:**
-
-```nix
-inputs = {
-  nixpkgs.url = "github:nixos/nixpkgs/nixos-25.05";
-  nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-  nixpkgs-cursor.url = "github:nixos/nixpkgs/nixos-unstable";  # Separate input for cursor
-  # ...
-};
-```
-
-**2. Add it to outputs:**
-
-```nix
-outputs = {
-  self,
-  nixpkgs,
-  nixpkgs-unstable,
-  nixpkgs-cursor,  # Add here
-  home-manager,
-  ...
-} @ inputs: {
-  # ...
-};
-```
-
-**3. In `home.nix`, create a separate package set:**
-
-```nix
-home.packages = with pkgs; let
-  unstable = import inputs.nixpkgs-unstable {
-    system = pkgs.system;
-    config.allowUnfree = true;
-  };
-  cursor = import inputs.nixpkgs-cursor {  # Separate package set
-    system = pkgs.system;
-    config.allowUnfree = true;
-  };
-in [
-  cursor.code-cursor.fhs  # Use from cursor package set
-  unstable.cargo          # Other packages from unstable
-  # ...
-];
-```
-
-### Update Cursor Only
-
-```bash
-# Update cursor to latest version
-nix flake lock --update-input nixpkgs-cursor
-
-# Apply changes
-sudo nixos-rebuild switch --flake .#poon-nixos
-```
-
-### Update Other Unstable Packages (Without Cursor)
-
-```bash
-# Update unstable packages (cargo, rust, etc.) but not cursor
-nix flake lock --update-input nixpkgs-unstable
-
-# Apply changes
-sudo nixos-rebuild switch --flake .#poon-nixos
-```
-
-### Creating a Channel for Any Package
-
-You can apply this pattern to any package:
-
-1. Add a new input in `flake.nix`: `nixpkgs-<package>.url = "github:nixos/nixpkgs/nixos-unstable"`
-2. Add it to outputs parameters
-3. Create a package set in `home.nix`
-4. Use `<package-set>.<package-name>` in your package list
-5. Update independently with `nix flake lock --update-input nixpkgs-<package>`
-
-## Structure
+## Layout
 
 ```
-.
-├── flake.nix              # Main flake configuration
-├── flake.lock             # Locked dependencies
-└── nixos/
-    ├── hosts/
-    │   └── poon-nixos/
-    │       ├── default.nix           # System configuration
-    │       ├── home.nix              # Home-manager configuration
-    │       └── hardware-configuration.nix
-    ├── home/              # Home-manager modules
-    │   ├── hyprland/
-    │   ├── waybar/
-    │   ├── zsh.nix
-    │   └── ...
-    └── modules/           # System modules
-        ├── docker.nix
-        ├── system.nix
-        └── ...
+flake.nix                 inputs (grouped by update tier) + one mkHost line per machine
+lib/mkHost.nix            builds a machine: core + user + hosts/<name> + home-manager
+overlays/default.nix      every pinned nixpkgs input as pkgs.pinned.<name>; local packages
+pkgs/                     packages not in nixpkgs (helium)
+users/poon/
+  nixos.nix               account, groups
+  home.nix                identity: git, ssh config, gpg-agent, EDITOR
+hosts/poon-nixos/
+  default.nix             machine-only system settings + which shared groups it uses
+  hardware-configuration.nix
+  home.nix                which home-manager groups it uses
+  hyprland.conf           machine-only Hyprland lines (-> ~/.config/hypr/host.conf)
+  monitors.conf           reference copy; nwg-displays owns the live one
+modules/nixos/
+  core/                   every machine: nix, locale, fonts, networking, tailscale,
+                          base programs, zsh, performance
+  desktop/                Hyprland, SDDM, audio, keyring, theme, automount, appimage
+  dev/                    rootless docker, arduino udev, iPhone (usbmuxd)
+  hardware/               opt-in: amd-cpu, laptop-power, nvidia-prime, bluetooth
+modules/home/
+  core/                   every machine: zsh, tmux, fastfetch, CLI tools
+  desktop/                hyprland, waybar, dunst, eww, tofi, ghostty, clipboard bridge
+  browsers/               brave, firefox, helium
+  dev/                    languages, AI agents, editors, dev tools
+  apps/                   communication, productivity, media, remote, games
+scripts/                  clean.sh (behind `just clean`)
 ```
 
-## Notes
+Every machine gets `modules/nixos/core`, `modules/home/core` and the user's
+files automatically. Everything else is opt-in per host. Each group folder's
+`default.nix` imports the whole group, but a host can also import a single file.
 
-- Using FHS-wrapped applications (like `code-cursor.fhs`) provides better compatibility with extensions
-- Always run `sudo nixos-rebuild switch` after updating flake inputs to apply changes
+## Package sources: what updates how often
+
+Each nixpkgs input is imported once in `overlays/default.nix`. Modules use it
+as `pkgs.pinned.<name>.<package>`, e.g. `pkgs.pinned.claude.claude-code`.
+
+| Tier | Input | What comes from it | How to update | How often |
+|---|---|---|---|---|
+| Base OS | `nixpkgs` (nixos-25.05), `home-manager` (release-25.05) | the system, services, most packages | change both branches together, then `just update nixpkgs` and `just update home-manager` | once per NixOS release |
+| Rolling | `nixpkgs-unstable` → `pkgs.pinned.unstable` | tailscale, rust, uv, postgres, legcord, jdk25, ... | `just update nixpkgs-unstable` | about monthly |
+| Grouped tracks | `nixpkgs-dev` → `pkgs.pinned.dev`, `nixpkgs-productivity` → `pkgs.pinned.productivity` | opencode, cursor, antigravity, bun, gh, dbeaver, ... / obsidian | `just update nixpkgs-dev` | when something in the group needs it |
+| Per-app pins | `nixpkgs-claude`, `nixpkgs-codex`, `nixpkgs-brave`, `nixpkgs-editors` → `pkgs.pinned.{claude,codex,brave,editors}` | claude-code + t3code + herdr / codex / brave / vscodium + zed | `just pin <input> <commit>` (see below) | often, one app at a time |
+| Upstream flakes | `hyprland`, `hyprpaper` | the compositor and wallpaper daemon | `just update hyprland` | when wanted |
+| Self-packaged | `pkgs/helium.nix` | Helium browser | bump `version` + `hash` (instructions in the file) | per upstream release |
+
+### Bumping a per-app pin
+
+Per-app inputs are pinned to the exact nixpkgs commit that bumped the app,
+so updating one moves nothing else:
+
+1. Find the nixpkgs PR that bumped the package (e.g. `claude-code: 2.1.351 -> 2.1.352`)
+   and take its **merge commit**.
+2. `just pin nixpkgs-claude <merge-commit>`
+3. Update the version comment above the input in `flake.nix`.
+4. `just rebuild`
+
+### Adding a new pinned source
+
+1. Add `nixpkgs-<name>.url = ...;` under the right tier in `flake.nix`.
+2. Add `<name> = pin inputs.nixpkgs-<name>;` in `overlays/default.nix`.
+3. Use `pkgs.pinned.<name>.<package>` in a module.
+
+## Adding a machine
+
+1. Install NixOS on it and copy its `/etc/nixos/hardware-configuration.nix` to
+   `hosts/<name>/hardware-configuration.nix`.
+2. Write `hosts/<name>/default.nix`: import `./hardware-configuration.nix`,
+   then the groups the machine needs (`../../modules/nixos/desktop`,
+   `../../modules/nixos/hardware/nvidia-prime.nix`, ...). Add bootloader,
+   `networking.hostName` and `system.stateVersion`.
+3. Optionally write `hosts/<name>/home.nix` to import home groups
+   (`../../modules/home/desktop`, `../../modules/home/dev`, ...) and
+   `hosts/<name>/hyprland.conf` for machine-only Hyprland lines.
+4. Add `<name> = mkHost {hostname = "<name>";};` to `nixosConfigurations` in `flake.nix`.
+5. `git add` the new files (flakes only see tracked files), then on that machine:
+   `sudo nixos-rebuild switch --flake .#<name>`.
+
+Things that are still machine-specific when you get there:
+`modules/home/desktop/hyprland/scripts/brightness.sh` pins the `amdgpu_bl*`
+backlight, and `nix.settings.cores` defaults to 6 (override it per host).

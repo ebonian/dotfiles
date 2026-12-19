@@ -670,33 +670,49 @@
     },
     "nixpkgs-brave": {
       "locked": {
-        "lastModified": 1775423009,
-        "narHash": "sha256-vPKLpjhIVWdDrfiUM8atW6YkIggCEKdSAlJPzzhkQlw=",
+        "lastModified": 1797663787,
+        "narHash": "sha256-oyXQeFWR3jXH72QtTRpSWwK3rwRH0Fg7XnttmTn837k=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "68d8aa3d661f0e6bd5862291b5bb263b2a6595c9",
+        "rev": "ee95f6f5bcf16c116b5edc783447751d36da4c13",
         "type": "github"
       },
       "original": {
         "owner": "nixos",
-        "ref": "nixos-unstable",
         "repo": "nixpkgs",
+        "rev": "ee95f6f5bcf16c116b5edc783447751d36da4c13",
         "type": "github"
       }
     },
     "nixpkgs-claude": {
       "locked": {
-        "lastModified": 1785996751,
-        "narHash": "sha256-BSPLR76ONBawp7lVAcZ3SLZoyBD6OHFJaCXWPT5g7EQ=",
+        "lastModified": 1797579500,
+        "narHash": "sha256-uEeEkSeWllUB1jT8mU+r5SRlalrlxk92nBH99+i0QT0=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "2f388e38b124530c4eac5e1766885c8391d84d82",
+        "rev": "1dfa8f5582c87f776364d14b60a822189de0360a",
         "type": "github"
       },
       "original": {
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "2f388e38b124530c4eac5e1766885c8391d84d82",
+        "rev": "1dfa8f5582c87f776364d14b60a822189de0360a",
+        "type": "github"
+      }
+    },
+    "nixpkgs-codex": {
+      "locked": {
+        "lastModified": 1793376285,
+        "narHash": "sha256-jlRns4aBXEofyffALIBugiBfYYO83uWXYGf0N84vEW8=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "f005e89c62245fbe2d60889d88e08db5edff74d0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "f005e89c62245fbe2d60889d88e08db5edff74d0",
         "type": "github"
       }
     },
@@ -827,6 +843,7 @@
         "nixpkgs": "nixpkgs_3",
         "nixpkgs-brave": "nixpkgs-brave",
         "nixpkgs-claude": "nixpkgs-claude",
+        "nixpkgs-codex": "nixpkgs-codex",
         "nixpkgs-dev": "nixpkgs-dev",
         "nixpkgs-editors": "nixpkgs-editors",
         "nixpkgs-productivity": "nixpkgs-productivity",
