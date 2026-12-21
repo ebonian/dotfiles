@@ -9,6 +9,8 @@ if open islands_stats; then
     eww close islands_left islands_workspaces islands_stats
     # an open panel (sound, Wi-Fi, session) hangs off the islands; it goes too
     "$HOME/.config/eww/scripts/panel.sh" close
+    # closing under the pointer sends no hover-lost; start collapsed next time
+    eww update left_hover=false
 else
     # the workspaces island may already be up from a flash; don't re-open it
     open islands_workspaces || eww open islands_workspaces

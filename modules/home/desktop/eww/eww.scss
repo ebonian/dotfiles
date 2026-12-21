@@ -181,10 +181,10 @@ tooltip {
 
   &:hover { color: #ffffff; background-color: #1a1a1a; }
 
-  &.launcher { font-size: 17px; }
 }
 
 .island.left { padding: 0px 4px; }
+.island.left .load { margin-right: 4px; } // stats revealed on hover
 
 .island-divider {
   min-width: 1px;
@@ -478,15 +478,10 @@ $hover: #161616;
 
 // ── Session panel ───────────────────────────────────────────────────────────
 
+// just the four actions, no header
 .panel.power {
-  min-width: 210px;
-  padding-bottom: 10px;
-}
-
-.panel-sub {
-  margin: 0px 0px 8px 0px;
-  font-size: 11px;
-  color: $dim;
+  min-width: 190px;
+  padding: 6px;
 }
 
 .panel .power-row {
