@@ -19,17 +19,19 @@ if [ ! -f "$SELECTED_WALL" ]; then
     exit 0
 fi
 
-# Wait a bit for hyprpaper to be ready
-sleep 0.5
-
-# Get all monitor names
-mapfile -t MONITORS < <(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null)
-
-# Apply wallpaper to each monitor (preloading is automatic in hyprpaper 0.8+)
-for MON in "${MONITORS[@]}"; do
-    hyprctl hyprpaper wallpaper "$MON,$SELECTED_WALL" 2>/dev/null || exit 0
+# hyprpaper is launched at the same moment as this script, so its IPC socket
+# may not be up yet (a fixed short sleep lost that race on Hyprland 0.57).
+# Retry for up to ~10s until monitors are known and every one accepts the
+# wallpaper (preloading is automatic in hyprpaper 0.8+).
+for _ in $(seq 40); do
+    mapfile -t MONITORS < <(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null)
+    if [ "${#MONITORS[@]}" -gt 0 ]; then
+        ok=1
+        for MON in "${MONITORS[@]}"; do
+            hyprctl hyprpaper wallpaper "$MON,$SELECTED_WALL" >/dev/null 2>&1 || { ok=0; break; }
+        done
+        [ "$ok" = 1 ] && break
+    fi
+    sleep 0.25
 done
-
-# Clean up any leftover wallpapers in memory
-hyprctl hyprpaper unload unused 2>/dev/null
 

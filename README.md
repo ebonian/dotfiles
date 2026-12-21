@@ -36,8 +36,8 @@ hosts/poon-nixos/
   default.nix             machine-only system settings + which shared groups it uses
   hardware-configuration.nix
   home.nix                which home-manager groups it uses
-  hyprland.conf           machine-only Hyprland lines (-> ~/.config/hypr/host.conf)
-  monitors.conf           reference copy; nwg-displays owns the live one
+  hyprland.lua            machine-only Hyprland settings (-> ~/.config/hypr/host.lua)
+  monitors.lua            reference copy; nwg-displays owns the live one
 modules/nixos/
   core/                   every machine: nix, locale, fonts, networking, tailscale,
                           base programs, zsh, performance
@@ -46,7 +46,7 @@ modules/nixos/
   hardware/               opt-in: amd-cpu, laptop-power, nvidia-prime, bluetooth
 modules/home/
   core/                   every machine: zsh, tmux, fastfetch, CLI tools
-  desktop/                hyprland, waybar, dunst, eww, tofi, ghostty, clipboard bridge
+  desktop/                hyprland (Lua config), waybar, dunst, eww, tofi, ghostty, clipboard bridge
   browsers/               brave, firefox, helium
   dev/                    languages, AI agents, editors, dev tools
   apps/                   communication, productivity, media, remote, games
@@ -66,9 +66,9 @@ as `pkgs.pinned.<name>.<package>`, e.g. `pkgs.pinned.claude.claude-code`.
 |---|---|---|---|---|
 | Base OS | `nixpkgs` (nixos-25.05), `home-manager` (release-25.05) | the system, services, most packages | change both branches together, then `just update nixpkgs` and `just update home-manager` | once per NixOS release |
 | Rolling | `nixpkgs-unstable` → `pkgs.pinned.unstable` | tailscale, rust, uv, postgres, legcord, jdk25, ... | `just update nixpkgs-unstable` | about monthly |
-| Grouped tracks | `nixpkgs-dev` → `pkgs.pinned.dev`, `nixpkgs-productivity` → `pkgs.pinned.productivity` | opencode, cursor, antigravity, bun, gh, dbeaver, ... / obsidian | `just update nixpkgs-dev` | when something in the group needs it |
+| Grouped tracks | `nixpkgs-dev` → `pkgs.pinned.dev`, `nixpkgs-productivity` → `pkgs.pinned.productivity`, `nixpkgs-desktop` → `pkgs.pinned.desktop` | opencode, cursor, antigravity, bun, gh, dbeaver, ... / obsidian / waybar, nwg-displays | `just update nixpkgs-dev` | when something in the group needs it (desktop: with a Hyprland release) |
 | Per-app pins | `nixpkgs-claude`, `nixpkgs-codex`, `nixpkgs-brave`, `nixpkgs-editors` → `pkgs.pinned.{claude,codex,brave,editors}` | claude-code + t3code + herdr / codex / brave / vscodium + zed | `just pin <input> <commit>` (see below) | often, one app at a time |
-| Upstream flakes | `hyprland`, `hyprpaper` | the compositor and wallpaper daemon | `just update hyprland` | when wanted |
+| Upstream flakes | `hyprland`, `hyprpaper` (release tags) | the compositor and wallpaper daemon (binaries from hyprland.cachix.org) | change the tag in `flake.nix`, then `just update hyprland` | per Hyprland release |
 | Self-packaged | `pkgs/helium.nix` | Helium browser | bump `version` + `hash` (instructions in the file) | per upstream release |
 
 ### Bumping a per-app pin
@@ -88,6 +88,21 @@ so updating one moves nothing else:
 2. Add `<name> = pin inputs.nixpkgs-<name>;` in `overlays/default.nix`.
 3. Use `pkgs.pinned.<name>.<package>` in a module.
 
+## Hyprland config
+
+Hyprland 0.57+ reads only Lua (`hyprland.lua`); the old `.conf` format is gone.
+The entry point `modules/home/desktop/hyprland/hyprland.lua` requires
+`configs/*.lua`, then nwg-displays' `monitors.lua`/`workspaces.lua`, then the
+host's `host.lua` last. Check edits before logging in with Hyprland's own
+validator:
+
+```bash
+Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
+```
+
+Option reference: https://wiki.hypr.land/configuring/ (Lua API stubs for an
+editor live in `/run/current-system/sw/share/hypr/stubs/`).
+
 ## Adding a machine
 
 1. Install NixOS on it and copy its `/etc/nixos/hardware-configuration.nix` to
@@ -98,7 +113,8 @@ so updating one moves nothing else:
    `networking.hostName` and `system.stateVersion`.
 3. Optionally write `hosts/<name>/home.nix` to import home groups
    (`../../modules/home/desktop`, `../../modules/home/dev`, ...) and
-   `hosts/<name>/hyprland.conf` for machine-only Hyprland lines.
+   `hosts/<name>/hyprland.lua` for machine-only Hyprland settings (link it to
+   `~/.config/hypr/host.lua`, as `hosts/poon-nixos/home.nix` does).
 4. Add `<name> = mkHost {hostname = "<name>";};` to `nixosConfigurations` in `flake.nix`.
 5. `git add` the new files (flakes only see tracked files), then on that machine:
    `sudo nixos-rebuild switch --flake .#<name>`.

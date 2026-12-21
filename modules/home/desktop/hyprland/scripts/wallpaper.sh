@@ -48,11 +48,6 @@ if [ -z "$SELECTED_WALL" ]; then
     exit 1
 fi
 
-# Read previous wallpaper for cleanup
-OLD_WALL=""
-if [ -f "$WALLPAPER_CACHE" ]; then
-    OLD_WALL=$(cat "$WALLPAPER_CACHE")
-fi
 
 # Ensure hyprpaper is running (may have been killed by disable)
 if ! pgrep -x hyprpaper > /dev/null; then
@@ -67,11 +62,6 @@ mapfile -t MONITORS < <(hyprctl monitors -j | jq -r '.[].name')
 for MON in "${MONITORS[@]}"; do
     hyprctl hyprpaper wallpaper "$MON,$SELECTED_WALL"
 done
-
-# Unload previous wallpaper to free memory
-if [ -n "$OLD_WALL" ] && [ "$OLD_WALL" != "$SELECTED_WALL" ]; then
-    hyprctl hyprpaper unload "$OLD_WALL"
-fi
 
 # Save selected wallpaper path for persistence
 echo "$SELECTED_WALL" > "$WALLPAPER_CACHE"

@@ -6,21 +6,25 @@
 }: {
   # programs.kitty.enable = true; # required for the default Hyprland config
 
-  # Symlink individual config files, but NOT monitors.conf/workspaces.conf
-  # so that nwg-displays can write to them
+  # Symlink individual config files, but NOT monitors.lua/workspaces.lua
+  # so that nwg-displays can write to them. Hyprland 0.57+ reads only Lua.
   home.file = {
-    ".config/hypr/hyprland.conf".source = ./hyprland/hyprland.conf;
-    ".config/hypr/hyprpaper.conf".source = ./hyprland/hyprpaper.conf;
-    ".config/hypr/configs/appearance.conf".source = ./hyprland/configs/appearance.conf;
-    ".config/hypr/configs/env.conf".source = ./hyprland/configs/env.conf;
-    ".config/hypr/configs/exec.conf".source = ./hyprland/configs/exec.conf;
-    ".config/hypr/configs/input.conf".source = ./hyprland/configs/input.conf;
-    ".config/hypr/configs/keybinds.conf".source = ./hyprland/configs/keybinds.conf;
+    ".config/hypr/hyprland.lua".source = ./hyprland/hyprland.lua;
+    ".config/hypr/hyprpaper.conf".source = ./hyprland/hyprpaper.conf; # hyprpaper still uses hyprlang
+    # Per file, not the whole directory: ~/.config/hypr/configs is already a
+    # real directory, and replacing it with one link makes home-manager move
+    # it aside as a backup.
+    ".config/hypr/configs/appearance.lua".source = ./hyprland/configs/appearance.lua;
+    ".config/hypr/configs/env.lua".source = ./hyprland/configs/env.lua;
+    ".config/hypr/configs/exec.lua".source = ./hyprland/configs/exec.lua;
+    ".config/hypr/configs/input.lua".source = ./hyprland/configs/input.lua;
+    ".config/hypr/configs/keybinds.lua".source = ./hyprland/configs/keybinds.lua;
+    ".config/hypr/configs/rules.lua".source = ./hyprland/configs/rules.lua;
     ".config/hypr/scripts".source = ./hyprland/scripts;
     ".config/hypr/wallpapers".source = ./hyprland/wallpapers;
-    # Sourced by hyprland.conf. Hosts with machine-specific Hyprland lines
-    # override this with their own file (see hosts/poon-nixos/home.nix).
-    ".config/hypr/host.conf".source = lib.mkDefault (pkgs.writeText "hypr-host.conf" "# No host-specific Hyprland settings.\n");
+    # Required last by hyprland.lua. Hosts with machine-specific Hyprland
+    # settings override this with their own file (see hosts/poon-nixos/home.nix).
+    ".config/hypr/host.lua".source = lib.mkDefault (pkgs.writeText "hypr-host.lua" "-- No host-specific Hyprland settings.\n");
   };
 
   home.pointerCursor = {
@@ -51,7 +55,7 @@
   };
 
   home.packages = [
-    inputs.hyprpaper.packages.${pkgs.system}.default
+    inputs.hyprpaper.packages.${pkgs.stdenv.hostPlatform.system}.default
     pkgs.hyprsunset
   ];
 }

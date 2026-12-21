@@ -19,6 +19,7 @@ in {
     unstable = pin inputs.nixpkgs-unstable;
     dev = pin inputs.nixpkgs-dev;
     productivity = pin inputs.nixpkgs-productivity;
+    desktop = pin inputs.nixpkgs-desktop;
     claude = pin inputs.nixpkgs-claude;
     codex = pin inputs.nixpkgs-codex;
     brave = pin inputs.nixpkgs-brave;

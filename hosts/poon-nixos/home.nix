@@ -8,6 +8,6 @@
     ../../modules/home/apps
   ];
 
-  # G14-only Hyprland lines (asusctl, supergfxctl, panel scale).
-  home.file.".config/hypr/host.conf".source = ./hyprland.conf;
+  # G14-only Hyprland settings (asusctl, supergfxctl, panel scale/refresh).
+  home.file.".config/hypr/host.lua".source = ./hyprland.lua;
 }

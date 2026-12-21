@@ -10,7 +10,7 @@
     slurp
     swappy
     wlr-randr # Wayland replacement for xrandr
-    nwg-displays # GUI for Wayland display management (like arandr)
+    pinned.desktop.nwg-displays # display layout GUI; >= 0.4 writes Hyprland's monitors.lua
     wl-clipboard
 
     xfce.thunar
