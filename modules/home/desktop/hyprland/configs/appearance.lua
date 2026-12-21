@@ -51,6 +51,14 @@ hl.config({
     scrolling = {
         column_width = 0.85,
         fullscreen_on_one_column = true,
+        -- Only keyboard / click focus scrolls the view (default 0.4: any
+        -- "soft" focus of a column at least 40% on screen did too). Switching
+        -- to a workspace focuses its last window softly; when that one hung
+        -- partly off screen, the columns scrolled during the workspace slide,
+        -- and a column still on its way in was skipped until it landed (blank,
+        -- then popping in as the slide ended). Now a workspace comes back
+        -- exactly as you left it.
+        follow_min_visible = 1.0,
     },
 
     misc = {
