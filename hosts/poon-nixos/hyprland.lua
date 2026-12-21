@@ -68,6 +68,13 @@ hl.config({
     misc = {
         vrr = 3,
     },
+    -- No automatic HDR when a window goes fullscreen (default 1). Brave tags
+    -- its content as HDR, so fullscreening it put the panel in HDR mode: the
+    -- backlight jumped to maximum and, with the panel in 8-bit, Hyprland warned
+    -- "wide color gamut is enabled but the display is not in 10-bit mode".
+    render = {
+        cm_auto_hdr = 0,
+    },
 })
 
 -- Seamless horizontal workspace slide on this panel. Nothing reserves screen
