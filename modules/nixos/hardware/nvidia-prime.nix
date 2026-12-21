@@ -39,7 +39,24 @@ in {
   # the card -- here the desktop is Wayland on the AMD iGPU, so it's pure
   # risk. Keep the procfs suspend/resume writes (that's what preserves dGPU
   # VRAM under NVreg_PreserveVideoMemoryAllocations=1), skip the chvt.
-  systemd.services.nvidia-suspend.serviceConfig.ExecStart = lib.mkForce (nvidiaSleepNoVT "suspend");
-  systemd.services.nvidia-hibernate.serviceConfig.ExecStart = lib.mkForce (nvidiaSleepNoVT "hibernate");
-  systemd.services.nvidia-resume.serviceConfig.ExecStart = lib.mkForce (nvidiaSleepNoVT "resume");
+  #
+  # Separately, a suspend once hung so hard it needed a forced power-off:
+  # systemd-sleep spent 60 s on `Failed to freeze unit 'user.slice':
+  # Connection timed out`, then entered s2idle and never came back. systemd
+  # >= 256 freezes user sessions before sleep, but Hyprland/hyprpaper hold
+  # /dev/nvidia* open; once nvidia-suspend has run they block inside the
+  # driver and can't be frozen. NVIDIA's documented workaround is to turn the
+  # session freeze off.
+  systemd.services =
+    lib.genAttrs [
+      "systemd-suspend"
+      "systemd-hibernate"
+      "systemd-hybrid-sleep"
+      "systemd-suspend-then-hibernate"
+    ] (_: {environment.SYSTEMD_SLEEP_FREEZE_USER_SESSIONS = "false";})
+    // {
+      nvidia-suspend.serviceConfig.ExecStart = lib.mkForce (nvidiaSleepNoVT "suspend");
+      nvidia-hibernate.serviceConfig.ExecStart = lib.mkForce (nvidiaSleepNoVT "hibernate");
+      nvidia-resume.serviceConfig.ExecStart = lib.mkForce (nvidiaSleepNoVT "resume");
+    };
 }
