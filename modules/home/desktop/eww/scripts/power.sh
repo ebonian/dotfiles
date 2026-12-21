@@ -6,6 +6,11 @@
 # The dialog sits over a dimmed full-screen backdrop; clicking the backdrop
 # cancels too.
 
+# eww kills a click's command after 200ms (the widget's :timeout), and every
+# eww call here takes ~35ms, so this could die halfway (it used to, before even
+# reaching hyprlock). Re-run detached; EWW_DETACHED keeps nested calls in order.
+[[ -n $EWW_DETACHED ]] || EWW_DETACHED=1 exec setsid -f "$0" "$@"
+
 valid() { [[ $1 =~ ^(lock|logout|reboot|poweroff)$ ]]; }
 open() { eww active-windows | grep -q "^$1:"; }
 
@@ -30,7 +35,7 @@ case $1 in
         eww update power_ask=
         case $2 in
             # let the dialog fade first, so it isn't on the lock screen's snapshot
-            lock) sleep 0.3 && { pidof hyprlock >/dev/null || setsid -f hyprlock >/dev/null 2>&1; } ;;
+            lock) sleep 0.3 && { pidof hyprlock >/dev/null || exec hyprlock >/dev/null 2>&1; } ;;
             logout) hyprctl dispatch 'hl.dsp.exit()' ;;
             reboot) systemctl reboot ;;
             poweroff) systemctl poweroff ;;

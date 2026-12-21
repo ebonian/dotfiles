@@ -140,6 +140,16 @@ join() {
     fi
 }
 
+# The panel's actions come from clicks, and eww kills a click's command after
+# 200ms (the widget's :timeout): nmcli takes seconds, so net_busy / net_scanning
+# were never cleared. Re-run those detached (stdin, connect-pw's password, goes
+# along). Not the listeners: eww reads their output.
+case $1 in
+    connect | up | connect-pw | disconnect | toggle-wifi | rescan)
+        [[ -n $EWW_DETACHED ]] || EWW_DETACHED=1 exec setsid -f "$0" "$@"
+        ;;
+esac
+
 case $1 in
     status) watch status 15 ;;
     list)

@@ -5,6 +5,11 @@
 # A transparent full-screen layer (panel_closer) opens underneath the panel, so
 # a click anywhere outside it closes the panel, like a popover.
 
+# eww kills a click's command after 200ms (the widget's :timeout), and every
+# eww call here takes ~35ms, so this could die halfway. Re-run detached;
+# EWW_DETACHED keeps nested calls in order.
+[[ -n $EWW_DETACHED ]] || EWW_DETACHED=1 exec setsid -f "$0" "$@"
+
 open=$(eww active-windows)
 is_open() { grep -q "^$1:" <<<"$open"; }
 
