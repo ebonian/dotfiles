@@ -5,9 +5,18 @@ host := `hostname`
 default:
     @just --list
 
-# Build and switch to this machine's configuration
+# Build and switch to this machine's configuration (leaves Hyprland live mode first)
 rebuild:
-    sudo nixos-rebuild switch --flake .#{{host}}
+    #!/usr/bin/env bash
+    set -uo pipefail
+    bash scripts/hypr.sh off --no-reload
+    sudo nixos-rebuild switch --flake .#{{host}}; rc=$?
+    bash scripts/hypr.sh reload
+    exit $rc
+
+# Try Hyprland config edits without rebuilding: dev (live from repo) | off | revert | status
+hypr cmd="status":
+    @bash scripts/hypr.sh {{cmd}}
 
 # Build without switching, then list what would change against the running system
 build:

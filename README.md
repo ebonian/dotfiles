@@ -13,6 +13,7 @@ the recipes.
 
 ```bash
 just rebuild            # sudo nixos-rebuild switch --flake .#$(hostname)
+just hypr dev           # try Hyprland config edits live, no rebuild (see below)
 just build              # build only, then show what would change
 just check              # evaluate every host without building
 just update             # list the inputs by update tier
@@ -50,7 +51,7 @@ modules/home/
   browsers/               brave, firefox, helium
   dev/                    languages, AI agents, editors, dev tools
   apps/                   communication, productivity, media, remote, games
-scripts/                  clean.sh (behind `just clean`)
+scripts/                  clean.sh (`just clean`), hypr.sh (`just hypr`)
 ```
 
 Every machine gets `modules/nixos/core`, `modules/home/core` and the user's
@@ -99,6 +100,22 @@ validator:
 ```bash
 Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
 ```
+
+### Trying edits without a rebuild
+
+```bash
+just hypr dev      # ~/.config/hypr now reads the repo's files: every save reloads Hyprland
+just hypr          # status: mode, edited files, config errors
+just hypr revert   # throw away uncommitted Hyprland edits (asks first)
+just hypr off      # back to the built config; your repo edits are kept
+just rebuild       # make the edits permanent (leaves live mode first)
+```
+
+Live mode covers `modules/home/desktop/hyprland/{hyprland.lua,configs,scripts,hyprpaper.conf}`
+and `hosts/<host>/hyprland.lua`. A mistake in one file shows Hyprland's red
+error bar and that file's settings fall back to defaults until it's fixed or
+reverted; the other files stay loaded. New files need `git add` before a
+rebuild sees them. `hyprpaper.conf` is only read when hyprpaper starts.
 
 Option reference: https://wiki.hypr.land/configuring/ (Lua API stubs for an
 editor live in `/run/current-system/sw/share/hypr/stubs/`).

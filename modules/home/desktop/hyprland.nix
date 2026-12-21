@@ -8,24 +8,42 @@
 
   # Symlink individual config files, but NOT monitors.lua/workspaces.lua
   # so that nwg-displays can write to them. Hyprland 0.57+ reads only Lua.
-  home.file = {
-    ".config/hypr/hyprland.lua".source = ./hyprland/hyprland.lua;
-    ".config/hypr/hyprpaper.conf".source = ./hyprland/hyprpaper.conf; # hyprpaper still uses hyprlang
-    # Per file, not the whole directory: ~/.config/hypr/configs is already a
-    # real directory, and replacing it with one link makes home-manager move
-    # it aside as a backup.
-    ".config/hypr/configs/appearance.lua".source = ./hyprland/configs/appearance.lua;
-    ".config/hypr/configs/env.lua".source = ./hyprland/configs/env.lua;
-    ".config/hypr/configs/exec.lua".source = ./hyprland/configs/exec.lua;
-    ".config/hypr/configs/input.lua".source = ./hyprland/configs/input.lua;
-    ".config/hypr/configs/keybinds.lua".source = ./hyprland/configs/keybinds.lua;
-    ".config/hypr/configs/rules.lua".source = ./hyprland/configs/rules.lua;
-    ".config/hypr/scripts".source = ./hyprland/scripts;
-    ".config/hypr/wallpapers".source = ./hyprland/wallpapers;
-    # Required last by hyprland.lua. Hosts with machine-specific Hyprland
-    # settings override this with their own file (see hosts/poon-nixos/home.nix).
-    ".config/hypr/host.lua".source = lib.mkDefault (pkgs.writeText "hypr-host.lua" "-- No host-specific Hyprland settings.\n");
-  };
+  #
+  # `force` on everything `just hypr dev` re-points at the repo (scripts/hypr.sh):
+  # a rebuild then replaces those links instead of flagging a collision.
+  home.file =
+    {
+      ".config/hypr/hyprland.lua" = {
+        source = ./hyprland/hyprland.lua;
+        force = true;
+      };
+      ".config/hypr/hyprpaper.conf" = {
+        source = ./hyprland/hyprpaper.conf; # hyprpaper still uses hyprlang
+        force = true;
+      };
+      ".config/hypr/scripts" = {
+        source = ./hyprland/scripts;
+        force = true;
+      };
+      ".config/hypr/wallpapers".source = ./hyprland/wallpapers;
+      # Required last by hyprland.lua. Hosts with machine-specific Hyprland
+      # settings override this with their own file (see hosts/poon-nixos/home.nix).
+      ".config/hypr/host.lua" = {
+        source = lib.mkDefault (pkgs.writeText "hypr-host.lua" "-- No host-specific Hyprland settings.\n");
+        force = true;
+      };
+    }
+    # Every configs/*.lua, one link per file, so a new file only needs
+    # `git add` plus its require() in hyprland.lua. Not one link for the whole
+    # directory: ~/.config/hypr/configs is already a real directory, and
+    # home-manager would move it aside as a backup.
+    // lib.mapAttrs' (name: _:
+      lib.nameValuePair ".config/hypr/configs/${name}" {
+        source = ./hyprland/configs/${name};
+        force = true;
+      })
+    (lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".lua" name)
+      (builtins.readDir ./hyprland/configs));
 
   home.pointerCursor = {
     gtk.enable = true;
