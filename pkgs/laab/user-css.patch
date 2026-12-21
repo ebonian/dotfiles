@@ -1,0 +1,80 @@
+diff --color -ruN a/desktop/src-tauri/src/lib.rs b/desktop/src-tauri/src/lib.rs
+--- a/desktop/src-tauri/src/lib.rs	2026-12-21 22:30:02.478551251 +0700
++++ b/desktop/src-tauri/src/lib.rs	2026-12-21 22:30:07.263975110 +0700
+@@ -166,6 +166,8 @@
+     let builder = tauri::Builder::default();
+     #[cfg(target_os = "linux")]
+     let builder = builder.plugin(crate::linux::instance::plugin());
++    #[cfg(target_os = "linux")]
++    let builder = builder.plugin(crate::linux::user_css::plugin());
+     builder
+         .plugin(tauri_plugin_deep_link::init())
+         .plugin(tauri_plugin_opener::init())
+diff --color -ruN a/desktop/src-tauri/src/linux/mod.rs b/desktop/src-tauri/src/linux/mod.rs
+--- a/desktop/src-tauri/src/linux/mod.rs	2026-12-21 22:30:02.480053162 +0700
++++ b/desktop/src-tauri/src/linux/mod.rs	2026-12-21 22:30:07.252676624 +0700
+@@ -16,3 +16,4 @@
+ pub mod scan;
+ pub mod launch;
+ pub mod locale;
++pub mod user_css;
+diff --color -ruN a/desktop/src-tauri/src/linux/user_css.rs b/desktop/src-tauri/src/linux/user_css.rs
+--- a/desktop/src-tauri/src/linux/user_css.rs	1970-01-01 07:00:00.000000000 +0700
++++ b/desktop/src-tauri/src/linux/user_css.rs	2026-12-21 22:30:02.708509953 +0700
+@@ -0,0 +1,56 @@
++//! A user stylesheet for LAAB's own pages.
++//!
++//! `$XDG_CONFIG_HOME/laab/user.css` (default `~/.config/laab/user.css`) is
++//! added to every LAAB page as an author-level WebKit user stylesheet, so it
++//! can override the theme variables (`--color-*`) and any other style. LIFF
++//! pages are other sites and are left alone. The file is read on each page
++//! load: edit it, then restart LAAB.
++
++use std::path::PathBuf;
++
++use tauri::{
++    Runtime,
++    plugin::{Builder, TauriPlugin},
++    webview::PageLoadEvent,
++};
++
++fn path() -> Option<PathBuf> {
++    let base = std::env::var_os("XDG_CONFIG_HOME")
++        .filter(|v| !v.is_empty())
++        .map(PathBuf::from)
++        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
++    Some(base.join("laab").join("user.css"))
++}
++
++/// LAAB's own pages, not a LIFF site.
++fn is_app(url: &url::Url) -> bool {
++    url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
++}
++
++pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
++    Builder::new("user-css")
++        .on_page_load(|webview, payload| {
++            if payload.event() != PageLoadEvent::Started || !is_app(payload.url()) {
++                return;
++            }
++            let css = path().and_then(|p| std::fs::read_to_string(p).ok());
++            // `with_webview` runs on the main thread.
++            let _ = webview.with_webview(move |pv| {
++                use webkit2gtk::{UserContentManagerExt, WebViewExt};
++                let Some(manager) = pv.inner().user_content_manager() else {
++                    return;
++                };
++                manager.remove_all_style_sheets();
++                if let Some(css) = css {
++                    manager.add_style_sheet(&webkit2gtk::UserStyleSheet::new(
++                        &css,
++                        webkit2gtk::UserContentInjectedFrames::TopFrame,
++                        webkit2gtk::UserStyleLevel::Author,
++                        &[],
++                        &[],
++                    ));
++                }
++            });
++        })
++        .build()
++}

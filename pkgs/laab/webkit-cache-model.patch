@@ -1,0 +1,20 @@
+--- a/desktop/src-tauri/src/linux/chrome.rs
++++ b/desktop/src-tauri/src/linux/chrome.rs
+@@ -7,6 +7,17 @@
+ /// Applies the title bar setting to the main window.
+ pub fn main_window(w: &tauri::WebviewWindow) {
+     let _ = w.set_decorations(decorations());
++    // WebKitGTK's default cache model is "web browser": it keeps the web
++    // process of a closed window (viewer, chat, LIFF) alive for reuse and
++    // holds up to 64 MB of dead decoded resources. LAAB is one app page, so
++    // use "document browser": no process cache, a smaller memory cache. The
++    // setting is global, so every later window gets it too.
++    let _ = w.with_webview(|pv| {
++        use webkit2gtk::{WebContextExt, WebViewExt};
++        if let Some(ctx) = pv.inner().context() {
++            ctx.set_cache_model(webkit2gtk::CacheModel::DocumentBrowser);
++        }
++    });
+ }
+ 
+ /// Gives a window a dark title bar, to match its page. Does nothing when

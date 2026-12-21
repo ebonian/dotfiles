@@ -28,4 +28,6 @@ in {
 
   # Packaged here because nixpkgs doesn't have them.
   helium = final.callPackage ../pkgs/helium.nix {};
+  # Tauri app; built from the desktop pin for its newer Rust toolchain.
+  laab = final.pinned.desktop.callPackage ../pkgs/laab/package.nix {};
 }
