@@ -65,11 +65,17 @@
     userEmail = "52095091+ebonian@users.noreply.github.com";
     extraConfig = {
       init.defaultBranch = "main";
+      # Only pushes go over SSH. A blanket insteadOf also sent every background
+      # HTTPS fetch (e.g. Claude Code's plugin checks) through SSH, so gpg-agent
+      # kept popping up a passphrase prompt for the key.
       url = {
         "ssh://git@github.com" = {
-          insteadOf = "https://github.com";
+          pushInsteadOf = "https://github.com";
         };
       };
+      # HTTPS fetches of private repos log in with gh's token (as `gh auth
+      # setup-git` would), no prompt.
+      credential."https://github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
     };
     ignores = [
       ".direnv"
