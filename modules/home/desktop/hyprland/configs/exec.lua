@@ -8,10 +8,10 @@
 local scriptsDir = os.getenv("HOME") .. "/.config/hypr/scripts"
 
 hl.on("hyprland.start", function()
-    -- eww: screen corners plus the top islands (power, workspaces, stats); SUPER+B
-    -- toggles the islands.
+    -- eww: screen corners, the top islands (power, workspaces, stats) and the
+    -- hot-corner triggers that peek them; SUPER+B toggles the islands.
     hl.exec_cmd("eww daemon")
-    hl.exec_cmd("sleep 1 && eww open-many corners corners_alt islands_left islands_workspaces islands_stats")
+    hl.exec_cmd("sleep 1 && eww open-many corners corners_alt peek_left peek_right islands_left islands_workspaces islands_stats")
 
     hl.exec_cmd("dunst")
 

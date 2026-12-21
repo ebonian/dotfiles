@@ -194,6 +194,28 @@
   :geometry (geometry :x "8px" :y "8px" :anchor "top right")
   (stats-island))
 
+;; Hot corners: a few transparent pixels in each top corner. While the islands
+;; are hidden, resting the pointer there slides in that corner's island, until
+;; the pointer has left corner and island (scripts/peek.sh). Same layer as the
+;; islands, so like them they stay under fullscreen windows.
+(defwindow peek_left
+  :monitor "0"
+  :stacking "fg"
+  :exclusive false
+  :focusable false
+  :namespace "peek"
+  :geometry (geometry :width "3px" :height "3px" :anchor "top left")
+  (eventbox :onhover "scripts/peek.sh left" (box :hexpand true :vexpand true)))
+
+(defwindow peek_right
+  :monitor "0"
+  :stacking "fg"
+  :exclusive false
+  :focusable false
+  :namespace "peek"
+  :geometry (geometry :width "3px" :height "3px" :anchor "top right")
+  (eventbox :onhover "scripts/peek.sh right" (box :hexpand true :vexpand true)))
+
 ;; ── Panels ───────────────────────────────────────────────────────────────────
 ;; Dropdowns under the islands: sound (volume, devices, per-app mixer) and
 ;; Wi-Fi (on/off, networks, joining) on the right, session (lock, log out,

@@ -30,9 +30,8 @@ esac
 
 eww update osd="{\"kind\":\"$1\",\"level\":${level:-0},\"muted\":$muted}"
 
-open() { eww active-windows | grep -q "^$1:"; }
 bar_on=false
-open islands_stats && bar_on=true
+"$(dirname "$0")/peek.sh" on && bar_on=true
 
 # Debounce: only the newest press's timer puts the stars back.
 stamp=${XDG_RUNTIME_DIR:-/tmp}/eww-osd

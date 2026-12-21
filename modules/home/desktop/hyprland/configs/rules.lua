@@ -50,6 +50,12 @@ hl.layer_rule({
     match = { namespace = "^panel-closer$" },
     no_anim = true,
 })
+-- Same for the invisible hot-corner triggers (eww peek_left / peek_right).
+hl.layer_rule({
+    name = "peek-instant",
+    match = { namespace = "^peek$" },
+    no_anim = true,
+})
 
 -- The session confirm dialog pops in over a backdrop that fades in.
 hl.layer_rule({
