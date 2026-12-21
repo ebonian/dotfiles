@@ -5,8 +5,8 @@
 -- All options: https://wiki.hypr.land/configuring/core/config-options/
 hl.config({
     general = {
-        gaps_in = 5,
-        gaps_out = 10,
+        gaps_in = 0,
+        gaps_out = 0,
 
         border_size = 2,
 
@@ -26,7 +26,7 @@ hl.config({
     },
 
     decoration = {
-        rounding = 12,
+        rounding = 0,
 
         -- Change transparency of focused and unfocused windows
         active_opacity = 1.0,
@@ -78,7 +78,7 @@ hl.config({
             height = 18,
             indicator_height = 0,
             scrolling = false,
-            gradient_rounding = 8,
+            gradient_rounding = 0,
             gradient_round_only_edges = false,
             text_color = "rgba(ddddddff)",
             col = {
@@ -93,6 +93,18 @@ hl.config({
 })
 
 -- https://wiki.hypr.land/configuring/core/animations/
-hl.animation({ leaf = "fadeDpms", enabled = true, speed = 5, bezier = "default" })
-hl.animation({ leaf = "monitorAdded", enabled = true, speed = 5, bezier = "default" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "default", style = "fade" })
+-- One motion for everything. Every animation (window open/close/move, fades,
+-- workspaces, layers, ...) inherits `global`, so nothing else overrides speed
+-- or curve: SUPER+H/L scrolling (window moves), workspace switches and the
+-- rest all feel the same. Change it here. speed is in 100 ms units.
+-- Global (not local) so host.lua can reuse it for its workspace slide tweak.
+MOTION = { speed = 8, bezier = "default" }
+
+hl.animation({ leaf = "global", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier })
+hl.animation({ leaf = "workspaces", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slide" })
+-- Scratchpad (special workspace): rises in from the bottom and drops back
+-- out through the bottom. Same motion as everything else. ("slidevert X" =
+-- arrive from / leave toward X's opposite side, hence "top" on the way out.)
+-- Hyprland always fades the scratchpad as well; that is hard-coded.
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slidevert bottom" })
+hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slidevert top" })
