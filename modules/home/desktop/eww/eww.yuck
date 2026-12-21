@@ -145,8 +145,14 @@
                :tooltip {formattime(EWW_TIME, "%A %d %B %Y  %H:%M")}))))
 
 ;; Left island: the power button (session menu). Hovering the island slides
-;; the system load (CPU, memory, temperature) out beside it.
+;; the system stats out beside it: load (CPU, memory, temperature), then power
+;; (dGPU, power profile, battery draw, fans) and free disk. A stat turns red
+;; when it needs attention; one this machine lacks stays hidden.
 (defvar left_hover false)
+;; scripts/sysinfo.sh, polled only while the island is hovered
+(defpoll sysinfo :interval "2s" :run-while left_hover
+  :initial "{\"gpu\":\"\",\"gfx\":\"\",\"profile\":\"\",\"watts\":0,\"charging\":false,\"fan\":0,\"fans\":\"\"}"
+  "scripts/sysinfo.sh")
 
 (defwidget left-island []
   (eventbox :onhover "${EWW_CMD} update left_hover=true"
@@ -165,7 +171,37 @@
                      :tooltip "Memory ${round(EWW_RAM.used_mem_perc, 0)}% (${round(EWW_RAM.used_mem / 1073741824, 1)}/${round(EWW_RAM.total_mem / 1073741824, 1)} GiB)")
           (load-stat :class "temperature" :hot {(EWW_TEMPS.ACPITZ_TEMP1 ?: 0) >= 85}
                      :icon "" :value "${round(EWW_TEMPS.ACPITZ_TEMP1 ?: 0, 0)}°"
-                     :tooltip "${round(EWW_TEMPS.ACPITZ_TEMP1 ?: 0, 0)}°C"))))))
+                     :tooltip "${round(EWW_TEMPS.ACPITZ_TEMP1 ?: 0, 0)}°C")
+          (box :class "island-divider")
+          ;; NVIDIA GPU: red while awake on battery (it drains it)
+          (box :visible {sysinfo.gpu != ""}
+            (load-stat :class "dgpu" :hot {sysinfo.gpu == "active" && !sysinfo.charging}
+                       :icon "󰢮"
+                       :value {sysinfo.gpu == "active" ? "on" : sysinfo.gpu == "suspended" ? "idle" : "off"}
+                       :tooltip "dGPU ${sysinfo.gpu} · ${sysinfo.gfx} mode"))
+          (box :visible {sysinfo.profile != ""}
+            (load-stat :class "profile" :hot false
+                       :icon {sysinfo.profile == "performance" ? "󰓅"
+                              : sysinfo.profile == "balanced" ? "󰾅" : "󰾆"}
+                       :value ""
+                       :tooltip "Power profile: ${sysinfo.profile}"))
+          ;; battery power: + while charging; red above 25 W drawn on battery
+          (box :visible {sysinfo.watts > 0}
+            (load-stat :class "power" :hot {!sysinfo.charging && sysinfo.watts >= 25}
+                       :icon "󱐋"
+                       :value "${sysinfo.charging ? '+' : ''}${round(sysinfo.watts, 0)}W"
+                       :tooltip {sysinfo.charging ? "Charging at ${sysinfo.watts} W"
+                                 : "Drawing ${sysinfo.watts} W from the battery"}))
+          (box :visible {sysinfo.fans != ""}
+            (load-stat :class "fan" :hot false
+                       :icon "󰈐"
+                       :value {sysinfo.fan == 0 ? "off" : sysinfo.fan >= 1000 ? "${round(sysinfo.fan / 1000, 1)}k" : "${sysinfo.fan}"}
+                       :tooltip "Fans ${sysinfo.fans} RPM"))
+          ;; free space on /: red under 10%, a full root breaks nixos-rebuild
+          (load-stat :class "disk" :hot {(EWW_DISK['/'].used_perc ?: 0) >= 90}
+                     :icon "󰋊"
+                     :value "${round((EWW_DISK['/'].free ?: 0) / 1073741824, 0)}G"
+                     :tooltip "Disk ${round((EWW_DISK['/'].free ?: 0) / 1073741824, 0)} GiB free of ${round((EWW_DISK['/'].total ?: 0) / 1073741824, 0)} GiB (${round(EWW_DISK['/'].used_perc ?: 0, 0)}% used)"))))))
 
 (defwindow islands_left
   :monitor "0"
