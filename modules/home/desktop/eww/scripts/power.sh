@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Session actions from the left island's panel, always through a confirm dialog.
+# Session actions from the left island's panel. Lock happens at once; the rest
+# go through a confirm dialog.
 #   power.sh ask lock|logout|reboot|poweroff   open the dialog for that action
+#                                              (lock: just lock)
 #   power.sh run lock|logout|reboot|poweroff   the dialog's confirm button
 #   power.sh cancel                            close the dialog
 # The dialog sits over a dimmed full-screen backdrop; clicking the backdrop
@@ -24,6 +26,7 @@ close_dialog() {
 case $1 in
     ask)
         valid "$2" || exit 1
+        [[ $2 == lock ]] && exec "$0" run lock # nothing to lose, no need to ask
         "$(dirname "$0")/panel.sh" close
         eww update power_ask="$2"
         open dialog_backdrop || eww open dialog_backdrop
@@ -31,10 +34,11 @@ case $1 in
         ;;
     run)
         valid "$2" || exit 1
+        "$(dirname "$0")/panel.sh" close
         close_dialog
         eww update power_ask=
         case $2 in
-            # let the dialog fade first, so it isn't on the lock screen's snapshot
+            # let the panel / dialog fade first, so it isn't on the lock screen's snapshot
             lock) sleep 0.3 && { pidof hyprlock >/dev/null || exec hyprlock >/dev/null 2>&1; } ;;
             logout) hyprctl dispatch 'hl.dsp.exit()' ;;
             reboot) systemctl reboot ;;

@@ -4,7 +4,12 @@
 
   # SDDM Theme
   environment.systemPackages = [
-    pkgs.where-is-my-sddm-theme
+    # hyprlock (modules/home/desktop/hyprland/hyprlock.conf) copies this look.
+    # The password cursor stays white instead of the default "random", a new
+    # color on every keystroke.
+    (pkgs.where-is-my-sddm-theme.override {
+      themeConfig.General.passwordCursorColor = "#ffffff";
+    })
     (
       pkgs.catppuccin-sddm.override {
         flavor = "mocha";
