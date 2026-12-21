@@ -100,8 +100,16 @@ hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(level .. " release brightness"), 
 hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(kbdBacklight .. " --dec")) -- FN+F2
 hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(kbdBacklight .. " --inc")) -- FN+F3
 
--- Screenshot
-hl.bind(keys(mainMod, "SHIFT", "S"), hl.dsp.exec_cmd('grim -g "$(slurp && sleep 0.1)" - | swappy -f -'))
+-- Screenshots (grimblast + satty, see modules/home/desktop/screenshot.nix)
+local grimblast = "XDG_SCREENSHOTS_DIR=$HOME/Pictures/Screenshots grimblast"
+-- Freeze, select an area, copy it
+hl.bind("Print", hl.dsp.exec_cmd(grimblast .. " --notify --freeze copy area"))
+-- Freeze, select an area, annotate in satty (Enter = copy, Ctrl+S = save)
+hl.bind(keys(mainMod, "SHIFT", "S"), hl.dsp.exec_cmd(grimblast .. " --freeze save area - | satty --filename -"))
+-- Copy the focused window
+hl.bind(keys(mainMod, "Print"), hl.dsp.exec_cmd(grimblast .. " --notify copy active"))
+-- Save the current monitor to ~/Pictures/Screenshots and copy it
+hl.bind(keys("SHIFT", "Print"), hl.dsp.exec_cmd(grimblast .. " --notify copysave output"))
 
 -- Show/hide the top islands (eww)
 hl.bind(keys(mainMod, "B"), hl.dsp.exec_cmd(bar))

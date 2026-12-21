@@ -6,9 +6,6 @@
     brightnessctl
     networkmanagerapplet
     libnotify
-    grim
-    slurp
-    swappy
     wlr-randr # Wayland replacement for xrandr
     pinned.desktop.nwg-displays # display layout GUI; >= 0.4 writes Hyprland's monitors.lua
     wl-clipboard

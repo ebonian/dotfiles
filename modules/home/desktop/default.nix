@@ -8,6 +8,7 @@
     ./tofi.nix
     ./ghostty.nix
     ./clipboard-bridge.nix
+    ./screenshot.nix
     ./packages.nix
   ];
 }
