@@ -8,14 +8,19 @@
 local scriptsDir = os.getenv("HOME") .. "/.config/hypr/scripts"
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("waybar")
-
+    -- eww: screen corners plus the top islands (power, workspaces, stats); SUPER+B
+    -- toggles the islands.
     hl.exec_cmd("eww daemon")
-    hl.exec_cmd("sleep 1 && eww open corners")
-    hl.exec_cmd("sleep 1 && eww open corners_alt")
+    hl.exec_cmd("sleep 1 && eww open-many corners corners_alt islands_left islands_workspaces islands_stats")
 
     hl.exec_cmd("dunst")
 
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd(scriptsDir .. "/wallpaper-restore.sh")
+end)
+
+-- With the islands hidden (SUPER+B), a workspace switch briefly slides in just
+-- the workspaces island.
+hl.on("workspace.active", function()
+    hl.exec_cmd(os.getenv("HOME") .. "/.config/eww/scripts/ws-flash.sh")
 end)

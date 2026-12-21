@@ -8,13 +8,8 @@ hl.config({
         gaps_in = 0,
         gaps_out = 0,
 
-        border_size = 2,
-
-        -- https://wiki.hypr.land/configuring/core/config-options/ for color/gradient syntax
-        col = {
-            active_border = "rgba(212121ff)",
-            inactive_border = "rgba(212121ff)",
-        },
+        -- No window borders, active or inactive (this also covers grouped windows)
+        border_size = 0,
 
         -- Set to true to enable resizing windows by clicking and dragging on borders and gaps
         resize_on_border = false,
@@ -67,11 +62,6 @@ hl.config({
     },
 
     group = {
-        col = {
-            border_active = "rgba(212121ff)",
-            border_inactive = "rgba(212121ff)",
-        },
-
         groupbar = {
             font_size = 10,
             gradients = true,
@@ -105,6 +95,8 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = MOTION.speed, bezier
 -- Scratchpad (special workspace): rises in from the bottom and drops back
 -- out through the bottom. Same motion as everything else. ("slidevert X" =
 -- arrive from / leave toward X's opposite side, hence "top" on the way out.)
--- Hyprland always fades the scratchpad as well; that is hard-coded.
+-- Stock Hyprland always fades the scratchpad too; our patch
+-- (modules/nixos/desktop/hyprland-patches/special-workspace-no-fade.patch)
+-- keeps it opaque for plain slide styles.
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slidevert bottom" })
 hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slidevert top" })

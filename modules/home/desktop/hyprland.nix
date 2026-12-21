@@ -21,6 +21,10 @@
         source = ./hyprland/hyprpaper.conf; # hyprpaper still uses hyprlang
         force = true;
       };
+      ".config/hypr/hyprlock.conf" = {
+        source = ./hyprland/hyprlock.conf; # hyprlock still uses hyprlang too
+        force = true;
+      };
       ".config/hypr/scripts" = {
         source = ./hyprland/scripts;
         force = true;

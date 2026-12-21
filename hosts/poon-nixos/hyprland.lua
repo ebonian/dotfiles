@@ -70,22 +70,20 @@ hl.config({
     },
 })
 
--- Seamless horizontal workspace slide on this panel. Waybar reserves a 30 px
--- strip on the left of every workspace, and a plain slide moves workspaces a
--- full screen width (1920 logical px at scale 1.5), so the incoming
--- workspace's empty strip crosses the screen and shows the wallpaper. Move
--- them ~1890 px instead: (1920 + gaps_workspaces 7) * 98% = 1888.5, i.e. the
--- workspaces overlap by 1.5 px. Less than ~1 px can open a 1 px seam when
--- positions get rounded at 1.5x; up to 2 px is hidden in the window borders.
--- Both numbers must be whole; recompute if the bar width or the scale
--- changes. (gaps_workspaces only affects this animation and workspace
--- swipes, not window layout.)
+-- Seamless horizontal workspace slide on this panel. Nothing reserves screen
+-- space (the eww islands float), so windows span the full 1920 logical px
+-- (2880 at scale 1.5) and a plain slide leaves no strip. At 1.5x, though, the
+-- two workspaces' edges can round apart and flash a 1 px seam of wallpaper,
+-- so overlap them by ~1.4 px: (1920 + gaps_workspaces 18) * 99% = 1918.62.
+-- Both numbers must be whole; recompute if the scale changes.
+-- (gaps_workspaces only affects this animation and workspace swipes, not
+-- window layout.)
 hl.config({
     general = {
-        gaps_workspaces = 7,
+        gaps_workspaces = 18,
     },
 })
-hl.animation({ leaf = "workspaces", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slide 98%" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slide 99%" })
 
 -- Toggle battery charge limit (80% / 100%) via asusctl
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(scriptsDir .. "/battery-limit.sh"))

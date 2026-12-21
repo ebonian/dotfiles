@@ -1,0 +1,16 @@
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -698,6 +698,13 @@
+         renderdata.clipBox = rg.getExtents();
+     }
+ 
++    // dotfiles patch: clip every other window of a sliding workspace to that
++    // workspace's own screen area too, so windows that sit off-screen (e.g. the
++    // scrolling layout's overflow columns) aren't dragged across the
++    // neighbouring workspace during the slide.
++    if (!ignorePosition && !pWindow->isFloating() && presentation.workspaceOffsetAnimating && !(pWindow->m_state & WINDOW_STATE_PINNED))
++        renderdata.clipBox = CBox{WORKSPACEOFFSET.x, WORKSPACEOFFSET.y, pMonitor->m_size.x, pMonitor->m_size.y}.scale(pMonitor->m_scale).round();
++
+     // render window decorations first, if not fullscreen full
+     if (mode == RENDER_PASS_ALL || mode == RENDER_PASS_MAIN) {
+ 

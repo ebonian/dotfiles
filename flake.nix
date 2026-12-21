@@ -24,8 +24,9 @@
     nixpkgs-dev.url = "github:nixos/nixpkgs/nixos-unstable"; # opencode, cursor, antigravity, bun, gh, dbeaver, ...
     nixpkgs-productivity.url = "github:nixos/nixpkgs/nixos-unstable"; # obsidian
     # Desktop tools that talk to Hyprland and have to keep up with its
-    # releases: waybar (>= 0.16 for Lua-era workspace clicks), nwg-displays
-    # (>= 0.4 writes monitors.lua). Bump alongside a Hyprland release.
+    # releases: eww (the top islands; newer than the base's 0.6.0),
+    # nwg-displays (>= 0.4 writes monitors.lua). Bump alongside a Hyprland
+    # release.
     nixpkgs-desktop.url = "github:nixos/nixpkgs/nixos-unstable";
 
     # ── Per-app pins: fast movers, bumped one at a time ─────────────────────
@@ -56,6 +57,8 @@
     # Prebuilt binaries come from hyprland.cachix.org
     # (modules/nixos/desktop/hyprland.nix).
     # 0.57+ reads only Lua config (hyprland.lua); .conf support is gone.
+    # Hyprland is PATCHED (modules/nixos/desktop/hyprland-patches/): on every
+    # bump, check the patches still apply and are still needed.
     hyprland.url = "github:hyprwm/Hyprland/v0.57.2";
     hyprpaper.url = "github:hyprwm/hyprpaper/v0.8.5";
   };

@@ -1,0 +1,35 @@
+--- a/src/animation/WorkspaceAnimationController.cpp
++++ b/src/animation/WorkspaceAnimationController.cpp
+@@ -136,12 +136,28 @@
+     }
+ 
+     if (ws->type() == ::Workspace::eWorkspaceType::SPECIAL) {
+-        if (IN) {
+-            ws->m_alpha->setValueAndWarp(0.F);
+-            *ws->m_alpha = 1.F;
++        // dotfiles patch: only fade special workspaces when the style asks for
++        // a fade. With a plain slide they stay opaque; alpha still has to end at
++        // 0 once a slide-out is over, because hidden special workspaces are
++        // skipped by `m_alpha <= 0`.
++        if (ANIMSTYLE == "fade" || ANIMSTYLE.starts_with("slidefade")) {
++            if (IN) {
++                ws->m_alpha->setValueAndWarp(0.F);
++                *ws->m_alpha = 1.F;
++            } else {
++                ws->m_alpha->setValueAndWarp(1.F);
++                *ws->m_alpha = 0.F;
++            }
++        } else if (IN) {
++            ws->m_alpha->setValueAndWarp(1.F);
++            // drop a pending slide-out's end callback if this interrupts it
++            ws->m_renderOffset->setCallbackOnEnd([](auto) {});
+         } else {
+             ws->m_alpha->setValueAndWarp(1.F);
+-            *ws->m_alpha = 0.F;
++            ws->m_renderOffset->setCallbackOnEnd([weak = PHLWORKSPACEREF{ws}](auto) {
++                if (weak)
++                    weak->m_alpha->setValueAndWarp(0.F);
++            });
+         }
+     }
+ 

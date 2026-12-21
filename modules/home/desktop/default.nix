@@ -3,7 +3,6 @@
 {
   imports = [
     ./hyprland.nix
-    ./waybar.nix
     ./dunst.nix
     ./eww.nix
     ./tofi.nix

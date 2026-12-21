@@ -13,11 +13,13 @@ local displayManager = "nwg-displays"
 local scriptsDir = os.getenv("HOME") .. "/.config/hypr/scripts"
 
 local bar = scriptsDir .. "/bar.sh"
-local brightness = scriptsDir .. "/brightness.sh"
+-- volume / brightness keys: accelerate while held, show the eww indicator
+local level = scriptsDir .. "/level.sh"
 local kbdBacklight = scriptsDir .. "/kbd-backlight.sh"
 local wallpaper = scriptsDir .. "/wallpaper.sh"
-local toggleStats = scriptsDir .. "/toggle-stats.sh"
 local obsidian = scriptsDir .. "/obsidian.sh"
+-- on-screen level indicator in the workspaces island (eww)
+local osd = os.getenv("HOME") .. "/.config/eww/scripts/osd.sh"
 
 -------------------
 --- KEYBINDINGS ---
@@ -90,25 +92,27 @@ hl.bind(keys(mainMod, "mouse:273"), hl.dsp.window.resize(), { mouse = true })
 hl.bind("mouse:274", hl.dsp.exec_cmd("wl-copy -pc"), { non_consuming = true })
 
 -- Special Keys / Hot Keys
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(brightness .. " --dec")) -- FN+F7
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(brightness .. " --inc")) -- FN+F8
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(level .. " brightness down"), { repeating = true, locked = true }) -- FN+F7
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(level .. " brightness up"), { repeating = true, locked = true }) -- FN+F8
+-- releasing the key ends a hold (level.sh tells a hold from taps by this)
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(level .. " release brightness"), { release = true, locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(level .. " release brightness"), { release = true, locked = true })
 hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(kbdBacklight .. " --dec")) -- FN+F2
 hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(kbdBacklight .. " --inc")) -- FN+F3
 
 -- Screenshot
 hl.bind(keys(mainMod, "SHIFT", "S"), hl.dsp.exec_cmd('grim -g "$(slurp && sleep 0.1)" - | swappy -f -'))
 
--- Toggle Waybar
+-- Show/hide the top islands (eww)
 hl.bind(keys(mainMod, "B"), hl.dsp.exec_cmd(bar))
 
--- Toggle Waybar Stats (CPU, RAM, Temperature)
-hl.bind(keys(mainMod, "I"), hl.dsp.exec_cmd(toggleStats))
-
 -- Audio
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 0.05+"))
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-"))
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(level .. " volume up"), { repeating = true, locked = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(level .. " volume down"), { repeating = true, locked = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(level .. " release volume"), { release = true, locked = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(level .. " release volume"), { release = true, locked = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && " .. osd .. " volume"), { locked = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && " .. osd .. " mic"), { locked = true })
 
 -- Select wallpaper with tofi
 hl.bind(keys(mainMod, "SHIFT", "w"), hl.dsp.exec_cmd(wallpaper))

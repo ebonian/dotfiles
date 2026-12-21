@@ -40,3 +40,523 @@ $background: #000000;
   border-radius: 16px;
   box-shadow: 16px -16px 0px 0px $background;
 }
+
+// ── Top islands ─────────────────────────────────────────────────────────────
+
+.island {
+  background-color: $background;
+  // a hairline, just enough to lift the island off a black window
+  border: 1px solid #262626;
+  border-radius: 10px;
+  min-height: 28px;
+  padding: 0px 10px;
+  color: #cfcfcf;
+  font-family: "CaskaydiaCove Nerd Font Mono";
+  font-weight: 700;
+  font-size: 13px;
+}
+
+tooltip {
+  background-color: $background;
+  color: #ffffff;
+  border-radius: 10px;
+}
+
+// Workspaces: one "*" each, the active one white, the rest gray.
+.ws {
+  // drop GTK's default button look
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  min-width: 0px;
+  min-height: 0px;
+  padding: 0px 5px;
+  font-size: 16px;
+  color: #6b6b6b;
+
+  &.active {
+    color: #ffffff;
+  }
+}
+
+// Volume / mic / brightness indicator inside the workspaces island
+.osd {
+  padding: 0px 2px;
+
+  .osd-icon { font-size: 16px; min-width: 20px; color: #ffffff; }
+  .osd-value { min-width: 44px; font-size: 11px; color: #cfcfcf; }
+
+  &.muted .osd-icon, &.muted .osd-value { color: #6b6b6b; }
+}
+
+.osd-bar {
+  min-width: 150px;
+  margin: 0px 10px 0px 6px;
+
+  trough {
+    min-height: 4px;
+    min-width: 150px;
+    border-radius: 4px;
+    background-color: #2a2a2a;
+  }
+
+  highlight {
+    border-radius: 4px;
+    background-color: #ffffff;
+  }
+
+  // no knob: the bar itself is the control
+  slider {
+    min-width: 0px;
+    min-height: 0px;
+    margin: 0px;
+    padding: 0px;
+    border: none;
+    background-image: none;
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.stat {
+  margin: 0px 7px;
+  color: #cfcfcf;
+
+  .icon {
+    font-size: 15px;
+  }
+
+  .value {
+    margin-left: 5px;
+    font-size: 11px;
+    color: #9a9a9a;
+  }
+
+  // a load stat that runs high shows on its own, in red
+  &.hot, &.hot .value { color: #f53c3c; }
+
+  // muted / offline read as dimmed rather than as a different icon alone
+  &.offline .icon { color: #6b6b6b; }
+}
+
+// Nerd Font glyphs render at different visual sizes; even them out.
+.memory .icon { font-size: 16px; }
+.temperature .icon { font-size: 14px; }
+.volume .icon { font-size: 17px; }
+.battery .icon { font-size: 17px; }
+.battery.charging .icon { font-size: 13px; }
+
+@keyframes blink {
+  to {
+    color: #45475a;
+  }
+}
+
+.battery.critical {
+  color: #f53c3c;
+  animation: blink 0.5s linear infinite alternate;
+}
+
+.clock {
+  margin-left: 9px;
+  margin-right: 2px;
+  font-size: 13px;
+  color: #ffffff;
+}
+
+// Left island buttons: plain glyphs that light up on a soft chip when hovered
+.island-button {
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  min-width: 26px;
+  min-height: 22px;
+  padding: 0px;
+  margin: 3px 0px;
+  border-radius: 7px;
+  font-size: 15px;
+  color: #9a9a9a;
+
+  &:hover { color: #ffffff; background-color: #1a1a1a; }
+
+  &.launcher { font-size: 17px; }
+}
+
+.island.left { padding: 0px 4px; }
+
+.island-divider {
+  min-width: 1px;
+  margin: 8px 5px;
+  background-color: #262626;
+}
+
+.network .icon { font-size: 15px; }
+
+// ── Panels ──────────────────────────────────────────────────────────────────
+// Same black card as the islands, a little roomier; white is "current/on",
+// grays are everything else.
+
+$dim: #6b6b6b;
+$soft: #cfcfcf;
+$line: #2a2a2a;
+$hover: #161616;
+
+.panel {
+  background-color: $background;
+  border: 1px solid #262626; // the islands' hairline
+  border-radius: 12px;
+  padding: 12px 12px 8px 12px;
+  min-width: 300px;
+  color: $soft;
+  font-family: "CaskaydiaCove Nerd Font Mono";
+  font-size: 13px;
+
+  // every clickable thing starts flat
+  button {
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    min-width: 0px;
+    min-height: 0px;
+    padding: 0px;
+    color: $soft;
+    font-family: "CaskaydiaCove Nerd Font Mono";
+  }
+}
+
+.panel-header {
+  margin-bottom: 4px;
+}
+
+.panel-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.panel .panel-action {
+  font-size: 16px;
+  color: $dim;
+  padding: 2px 6px;
+  border-radius: 8px;
+
+  &:hover { color: #ffffff; background-color: $hover; }
+}
+
+.panel .panel-action.busy {
+  color: #ffffff;
+  font-size: 15px;
+}
+
+// "⠋ Scanning…" beside the Networks heading while a scan runs
+@keyframes pulse {
+  from { color: #ffffff; }
+  to { color: #6b6b6b; }
+}
+
+.scanning {
+  margin: 12px 8px 4px 0px;
+  font-size: 10px;
+  font-weight: 700;
+  animation: pulse 0.8s ease-in-out infinite alternate;
+}
+
+.section {
+  margin: 12px 0px 4px 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: $dim;
+}
+
+// ── Sliders ─────────────────────────────────────────────────────────────────
+
+.volume-row {
+  padding: 2px 0px;
+
+  .mute {
+    font-size: 17px;
+    min-width: 28px;
+    padding: 2px 0px;
+    border-radius: 8px;
+
+    &:hover { background-color: $hover; color: #ffffff; }
+  }
+
+  .percent {
+    min-width: 40px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  &.muted {
+    .mute, .percent { color: $dim; }
+    .slider highlight { background-color: $dim; }
+  }
+}
+
+.slider {
+  margin: 0px 8px;
+
+  trough {
+    min-height: 4px;
+    border-radius: 4px;
+    background-color: $line;
+  }
+
+  highlight {
+    border-radius: 4px;
+    background-color: #ffffff;
+  }
+
+  // no knob, like the indicator: the bar itself is the control
+  slider {
+    min-width: 0px;
+    min-height: 0px;
+    margin: 0px;
+    padding: 0px;
+    border: none;
+    background-image: none;
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+// ── Rows (devices, networks) ────────────────────────────────────────────────
+
+.panel .row {
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: $dim;
+
+  &:hover { background-color: $hover; color: $soft; }
+
+  &.active { color: #ffffff; }
+
+  .check { font-size: 14px; margin-left: 6px; }
+  .signal { font-size: 15px; min-width: 18px; margin-right: 8px; }
+  .lock { font-size: 12px; margin-left: 6px; color: $dim; }
+  .saved { font-size: 10px; color: $dim; }
+}
+
+.devices {
+  margin-left: 22px; // line up under the slider, not the icon
+}
+
+.app {
+  margin-top: 2px;
+
+  .app-name {
+    margin: 4px 0px 0px 2px;
+    font-size: 11px;
+    color: $dim;
+  }
+}
+
+// ── Wi-Fi ───────────────────────────────────────────────────────────────────
+
+// on/off switch: a pill with a knob that moves right when on
+.panel .switch {
+  min-width: 34px;
+  min-height: 18px;
+  margin-left: 6px;
+  padding: 2px;
+  border-radius: 18px;
+  background-color: $line;
+
+  .knob {
+    min-width: 14px;
+    min-height: 14px;
+    border-radius: 14px;
+    background-color: $dim;
+  }
+
+  &.on {
+    background-color: #ffffff;
+    .knob { background-color: $background; }
+  }
+}
+
+.current {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: #111111;
+
+  .current-icon { font-size: 22px; color: #ffffff; margin-right: 10px; }
+  .current-name { font-weight: 700; color: #ffffff; }
+  .current-sub { font-size: 11px; color: $dim; }
+}
+
+.panel .pill {
+  padding: 3px 10px;
+  margin-left: 6px;
+  border-radius: 10px;
+  border: 1px solid #3a3a3a;
+  font-size: 11px;
+  color: $soft;
+
+  &:hover { background-color: $hover; color: #ffffff; border-color: $dim; }
+}
+
+.status {
+  margin: 8px 2px 0px 2px;
+  font-size: 11px;
+  color: $soft;
+
+  &.error { color: #f53c3c; }
+}
+
+.password {
+  margin-top: 8px;
+
+  .password-label {
+    margin: 0px 0px 4px 2px;
+    font-size: 11px;
+    color: $dim;
+  }
+}
+
+.password-input {
+  min-height: 0px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid #3a3a3a;
+  background-color: #111111;
+  color: #ffffff;
+  caret-color: #ffffff;
+  font-family: "CaskaydiaCove Nerd Font Mono";
+
+  &:focus { border-color: $dim; }
+}
+
+.networks scrollbar {
+  background-color: transparent;
+  border: none;
+
+  slider {
+    min-width: 3px;
+    border-radius: 3px;
+    background-color: #3a3a3a;
+  }
+}
+
+// "Known networks" header: a section label you can click, with a chevron
+.panel .expander {
+  margin-top: 4px;
+  padding-right: 8px;
+  border-radius: 8px;
+
+  .section { margin-top: 8px; }
+  .chevron { font-size: 13px; margin-top: 4px; color: $dim; }
+
+  &:hover .section, &:hover .chevron { color: #ffffff; }
+}
+
+// saved networks in range read a step brighter than the far-away ones
+.panel .row.near { color: $soft; }
+
+.empty {
+  margin: 16px 0px;
+  color: $dim;
+}
+
+.panel .footer {
+  margin-top: 8px;
+  padding: 6px 2px 2px 2px;
+  border-top: 1px solid $line;
+  border-radius: 0px;
+  font-size: 11px;
+  color: $dim;
+
+  &:hover { color: #ffffff; }
+}
+
+// ── Session panel ───────────────────────────────────────────────────────────
+
+.panel.power {
+  min-width: 210px;
+  padding-bottom: 10px;
+}
+
+.panel-sub {
+  margin: 0px 0px 8px 0px;
+  font-size: 11px;
+  color: $dim;
+}
+
+.panel .power-row {
+  padding: 7px 8px;
+  color: $soft;
+
+  .power-icon { font-size: 16px; min-width: 18px; margin-right: 10px; }
+}
+
+// ── Confirm dialog ──────────────────────────────────────────────────────────
+
+.backdrop {
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+.dialog {
+  background-color: $background;
+  border: 1px solid #262626;
+  border-radius: 16px;
+  padding: 22px 22px 18px 22px;
+  min-width: 280px;
+  color: $soft;
+  font-family: "CaskaydiaCove Nerd Font Mono";
+
+  .dialog-icon {
+    font-size: 26px;
+    color: #ffffff;
+    min-width: 52px;
+    min-height: 52px;
+    border-radius: 52px;
+    background-color: #161616;
+    margin-bottom: 14px;
+  }
+
+  .dialog-title { font-size: 16px; font-weight: 700; color: #ffffff; }
+  .dialog-text { font-size: 12px; color: $dim; margin: 6px 0px 18px 0px; }
+
+  // shutting down gets the red treatment
+  &.poweroff .dialog-icon { color: #f53c3c; background-color: #1a0a0a; }
+}
+
+.dialog-button {
+  background-image: none;
+  box-shadow: none;
+  outline: none;
+  min-height: 0px;
+  padding: 8px 0px;
+  border-radius: 10px;
+  font-family: "CaskaydiaCove Nerd Font Mono";
+  font-size: 12px;
+  font-weight: 700;
+
+  &.cancel {
+    border: 1px solid #333333;
+    background-color: transparent;
+    color: $soft;
+    &:hover { background-color: $hover; color: #ffffff; }
+  }
+
+  &.confirm {
+    border: 1px solid #ffffff;
+    background-color: #ffffff;
+    color: $background;
+    &:hover { background-color: #dcdcdc; border-color: #dcdcdc; }
+  }
+}
+
+.dialog.poweroff .dialog-button.confirm {
+  border-color: #f53c3c;
+  background-color: #f53c3c;
+  color: #ffffff;
+  &:hover { background-color: #d93030; border-color: #d93030; }
+}

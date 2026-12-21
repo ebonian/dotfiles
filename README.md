@@ -13,7 +13,7 @@ the recipes.
 
 ```bash
 just rebuild            # sudo nixos-rebuild switch --flake .#$(hostname)
-just hypr dev           # try Hyprland config edits live, no rebuild (see below)
+just hypr dev           # try Hyprland / eww config edits live, no rebuild (see below)
 just build              # build only, then show what would change
 just check              # evaluate every host without building
 just update             # list the inputs by update tier
@@ -47,7 +47,7 @@ modules/nixos/
   hardware/               opt-in: amd-cpu, laptop-power, nvidia-prime, bluetooth
 modules/home/
   core/                   every machine: zsh, tmux, fastfetch, CLI tools
-  desktop/                hyprland (Lua config), waybar, dunst, eww, tofi, ghostty, clipboard bridge
+  desktop/                hyprland (Lua config), eww (top islands with session / sound / Wi-Fi panels, corners), hyprlock, dunst, tofi, ghostty, clipboard bridge
   browsers/               brave, firefox, helium
   dev/                    languages, AI agents, editors, dev tools
   apps/                   communication, productivity, media, remote, games
@@ -67,7 +67,7 @@ as `pkgs.pinned.<name>.<package>`, e.g. `pkgs.pinned.claude.claude-code`.
 |---|---|---|---|---|
 | Base OS | `nixpkgs` (nixos-25.05), `home-manager` (release-25.05) | the system, services, most packages | change both branches together, then `just update nixpkgs` and `just update home-manager` | once per NixOS release |
 | Rolling | `nixpkgs-unstable` → `pkgs.pinned.unstable` | tailscale, rust, uv, postgres, legcord, jdk25, ... | `just update nixpkgs-unstable` | about monthly |
-| Grouped tracks | `nixpkgs-dev` → `pkgs.pinned.dev`, `nixpkgs-productivity` → `pkgs.pinned.productivity`, `nixpkgs-desktop` → `pkgs.pinned.desktop` | opencode, cursor, antigravity, bun, gh, dbeaver, ... / obsidian / waybar, nwg-displays | `just update nixpkgs-dev` | when something in the group needs it (desktop: with a Hyprland release) |
+| Grouped tracks | `nixpkgs-dev` → `pkgs.pinned.dev`, `nixpkgs-productivity` → `pkgs.pinned.productivity`, `nixpkgs-desktop` → `pkgs.pinned.desktop` | opencode, cursor, antigravity, bun, gh, dbeaver, ... / obsidian / eww, nwg-displays | `just update nixpkgs-dev` | when something in the group needs it (desktop: with a Hyprland release) |
 | Per-app pins | `nixpkgs-claude`, `nixpkgs-codex`, `nixpkgs-brave`, `nixpkgs-editors` → `pkgs.pinned.{claude,codex,brave,editors}` | claude-code + t3code + herdr / codex / brave / vscodium + zed | `just pin <input> <commit>` (see below) | often, one app at a time |
 | Upstream flakes | `hyprland`, `hyprpaper` (release tags) | the compositor and wallpaper daemon (binaries from hyprland.cachix.org) | change the tag in `flake.nix`, then `just update hyprland` | per Hyprland release |
 | Self-packaged | `pkgs/helium.nix` | Helium browser | bump `version` + `hash` (instructions in the file) | per upstream release |
@@ -104,18 +104,29 @@ Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
 ### Trying edits without a rebuild
 
 ```bash
-just hypr dev      # ~/.config/hypr now reads the repo's files: every save reloads Hyprland
+just hypr dev      # ~/.config/hypr and ~/.config/eww read the repo's files: every save reloads Hyprland
+just hypr reload   # reload Hyprland and eww (eww doesn't notice saves on its own)
 just hypr          # status: mode, edited files, config errors
-just hypr revert   # throw away uncommitted Hyprland edits (asks first)
+just hypr revert   # throw away uncommitted Hyprland / eww edits (asks first)
 just hypr off      # back to the built config; your repo edits are kept
 just rebuild       # make the edits permanent (leaves live mode first)
 ```
 
 Live mode covers `modules/home/desktop/hyprland/{hyprland.lua,configs,scripts,hyprpaper.conf}`
-and `hosts/<host>/hyprland.lua`. A mistake in one file shows Hyprland's red
+`hosts/<host>/hyprland.lua` and the eww files in `modules/home/desktop/eww/`
+(the top islands and screen corners). A mistake in one file shows Hyprland's red
 error bar and that file's settings fall back to defaults until it's fixed or
 reverted; the other files stay loaded. New files need `git add` before a
 rebuild sees them. `hyprpaper.conf` is only read when hyprpaper starts.
+
+### Patches
+
+Hyprland is built with two small local patches in
+`modules/nixos/desktop/hyprland-patches/`. One clips a sliding workspace to
+the screen, so the scrolling layout's off-screen windows don't cross the
+neighbouring workspace. The other stops the scratchpad from fading. Because
+of them Hyprland compiles locally, not from the binary cache, and every
+Hyprland bump has to check they still apply (and are still needed).
 
 Option reference: https://wiki.hypr.land/configuring/ (Lua API stubs for an
 editor live in `/run/current-system/sw/share/hypr/stubs/`).
