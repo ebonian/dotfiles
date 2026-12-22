@@ -2,7 +2,6 @@
 --- INPUT ---
 -------------
 
--- https://wiki.hypr.land/configuring/core/config-options/#input
 hl.config({
     input = {
         kb_layout = "us,th",
@@ -13,7 +12,7 @@ hl.config({
 
         follow_mouse = 0,
 
-        sensitivity = -0.15, -- -1.0 - 1.0, 0 means no modification.
+        sensitivity = -0.15,
 
         touchpad = {
             natural_scroll = true,
@@ -27,6 +26,4 @@ hl.config({
 --- GESTURES ---
 ----------------
 
--- https://wiki.hypr.land/configuring/core/binds/gestures/
--- Two-finger pinch out toggles cursor zoom.
 hl.gesture({ fingers = 2, direction = "pinchout", action = "cursor_zoom" })

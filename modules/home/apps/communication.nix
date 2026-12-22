@@ -4,9 +4,9 @@ in {
   home.packages = with pkgs; [
     telegram-desktop
     unstable.legcord
-    laab # LINE client, Tauri Linux port (pkgs/laab/)
+    laab # LINE client (pkgs/laab/)
   ];
 
-  # LAAB theme: loaded as a user stylesheet by pkgs/laab/user-css.patch.
+  # Loaded as a user stylesheet by pkgs/laab/user-css.patch.
   xdg.configFile."laab/user.css".source = ./laab-amoled.css;
 }

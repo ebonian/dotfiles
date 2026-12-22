@@ -1,12 +1,8 @@
 {pkgs, ...}: {
-  # Enable xserver
   services.xserver.enable = true;
 
-  # SDDM Theme
   environment.systemPackages = [
-    # hyprlock (modules/home/desktop/hyprland/hyprlock.conf) copies this look.
-    # The password cursor stays white instead of the default "random", a new
-    # color on every keystroke.
+    # hyprlock.conf copies this look; the default cursor color is "random".
     (pkgs.where-is-my-sddm-theme.override {
       themeConfig.General.passwordCursorColor = "#ffffff";
     })
@@ -19,7 +15,6 @@
     )
   ];
 
-  # Enable SDDM
   services.displayManager.sddm = {
     enable = true;
     theme = "where_is_my_sddm_theme";

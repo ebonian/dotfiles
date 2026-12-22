@@ -1,13 +1,5 @@
-# One place that turns every separately-pinned nixpkgs input into a package
-# set. Modules use `pkgs.pinned.<source>.<package>`, e.g.
-# `pkgs.pinned.claude.claude-code`, and never `import inputs.nixpkgs-* {...}`
-# themselves.
-#
-# The sets live under `pinned` on purpose: `pkgs.brave` and `pkgs.codex` are
-# real nixpkgs packages, and with home-manager.useGlobalPkgs a bare
-# `brave = <package set>` here would silently shadow them for the whole system.
-#
-# Which input moves how often is documented in flake.nix and the README.
+# Every pinned nixpkgs input as pkgs.pinned.<name>. Kept under `pinned` so sets named
+# `brave`/`codex` don't shadow the real packages (useGlobalPkgs).
 {inputs}: final: _prev: let
   pin = input:
     import input {
@@ -28,6 +20,6 @@ in {
 
   # Packaged here because nixpkgs doesn't have them.
   helium = final.callPackage ../pkgs/helium.nix {};
-  # Tauri app; built from the desktop pin for its newer Rust toolchain.
+  # Built from the desktop pin for its newer Rust.
   laab = final.pinned.desktop.callPackage ../pkgs/laab/package.nix {};
 }

@@ -1,21 +1,9 @@
 {pkgs, ...}: let
   inherit (pkgs.pinned) editors;
 
-  # Remote-SSH for VSCodium.
-  #
-  # VSCodium cannot use Microsoft's ms-vscode-remote.remote-ssh: it is published
-  # only to MS's own marketplace (VSCodium ships Open VSX) and its licence
-  # restricts it to official VS Code builds. jeanp413.open-remote-ssh is the
-  # Open VSX equivalent and registers the same `ssh-remote` authority resolver,
-  # so the "Open Remote Window" (><) button works.
-  #
-  # Built from the Open VSX .vsix by hand because nixpkgs has no
-  # vscode-extensions.jeanp413.open-remote-ssh, and vscode-utils'
-  # buildVscodeMarketplaceExtension hardcodes the MS marketplace URL.
-  #
-  # On connect it downloads a matching vscodium-reh-linux-x64-<version>.tar.gz
-  # onto the remote host, so this only works while VSCodium's version (pinned via
-  # nixpkgs-editors in flake.nix) has a published REH build.
+  # Remote-SSH for VSCodium: Microsoft's remote-ssh is MS-marketplace/VS Code-only, and nixpkgs
+  # lacks open-remote-ssh, so it's built from the Open VSX .vsix. Needs a published REH build
+  # for the pinned VSCodium version.
   open-remote-ssh = editors.vscode-utils.buildVscodeExtension rec {
     pname = "open-remote-ssh";
     version = "0.3.1";
@@ -42,20 +30,13 @@ in {
     enable = true;
     package = editors.vscodium-fhs;
 
-    # Keep the extensions directory managed manually (mutable) so extensions
-    # installed via the GUI — and auto-updaters like claude-code/supermaven —
-    # keep working untouched.
-    #
-    # With mutableExtensionsDir = true and only the default profile in use,
-    # home-manager symlinks each *declared* extension in individually rather
-    # than replacing the whole directory, so the list below and the GUI-managed
-    # extensions coexist. Only declare things that must survive a fresh install.
+    # Mutable so GUI-installed and self-updating extensions keep working; declared ones are
+    # symlinked in alongside them.
     mutableExtensionsDir = true;
 
     profiles.default.extensions = [open-remote-ssh];
 
-    # Declarative settings.json. Dotted keys are quoted so they stay flat JSON
-    # keys rather than being expanded into nested objects.
+    # Dotted keys are quoted so they stay flat JSON keys.
     profiles.default.userSettings = {
       "extensions.experimental.affinity" = {
         "asvetliakov.vscode-neovim" = 1;
@@ -89,18 +70,12 @@ in {
       };
       "workbench.colorTheme" = "AMOLED";
       "svelte.enable-ts-plugin" = true;
-      # Skips open-remote-ssh's platform-detection round trip on connect.
-      # Keys are ~/.ssh/config host aliases (see home.activation.sshConfig in users/poon/home.nix).
+      # Skips platform detection on connect; keys are ~/.ssh/config host aliases.
       "remote.SSH.remotePlatform" = {
         "poon-wsl" = "linux";
         "poon-pc-wsl" = "linux";
       };
-      # Extensions open-remote-ssh installs on every SSH host at connect time
-      # (they become `--install-extension <id>` flags on the remote REH server's
-      # boot command). Needed for workspace-kind extensions, which are disabled
-      # in a remote window unless present remote-side — a local install of them
-      # is inert. The remote host needs no VSCodium of its own; the REH server
-      # is downloaded there automatically.
+      # Installed on each SSH host at connect; workspace extensions only run remote-side.
       "remote.SSH.defaultExtensions" = ["AINX.hylo-html-preview"];
       "editor.minimap.enabled" = false;
       "workbench.activityBar.location" = "top";

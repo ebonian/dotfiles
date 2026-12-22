@@ -4,111 +4,64 @@
   lib,
   ...
 }: {
-  # ===========================
-  # Filesystem Optimizations
-  # ===========================
-
-  # Enable SSD TRIM for better performance and longevity
   services.fstrim = {
     enable = true;
     interval = "weekly";
   };
 
-  # Note: Filesystem mount options are configured in hardware-configuration.nix
-  # (noatime, commit=60 for better performance and battery life)
-
-  # ===========================
-  # Kernel Parameters & I/O
-  # ===========================
-
   boot.kernel.sysctl = {
-    # Memory management (balanced for laptop)
-    "vm.swappiness" = 10; # Prefer RAM over swap (better performance, reasonable for 14GB RAM)
-    "vm.vfs_cache_pressure" = 50; # Keep more filesystem cache
-    "vm.dirty_ratio" = 10; # Start background writeback at 10% RAM
-    "vm.dirty_background_ratio" = 5; # Background writes start at 5% RAM
-    "vm.dirty_writeback_centisecs" = 1500; # Write every 15s (better for battery)
+    "vm.swappiness" = 10;
+    "vm.vfs_cache_pressure" = 50;
+    "vm.dirty_ratio" = 10;
+    "vm.dirty_background_ratio" = 5;
+    "vm.dirty_writeback_centisecs" = 1500;
 
-    # Network optimizations (better latency and throughput)
-    "net.core.rmem_max" = 134217728; # 128MB receive buffer
-    "net.core.wmem_max" = 134217728; # 128MB send buffer
+    "net.core.rmem_max" = 134217728;
+    "net.core.wmem_max" = 134217728;
     "net.ipv4.tcp_rmem" = "4096 87380 67108864";
     "net.ipv4.tcp_wmem" = "4096 65536 67108864";
-    "net.ipv4.tcp_congestion_control" = "bbr"; # Better TCP performance
-    "net.core.default_qdisc" = "fq"; # Fair queue for BBR
+    "net.ipv4.tcp_congestion_control" = "bbr";
+    "net.core.default_qdisc" = "fq";
 
-    # Filesystem & inotify (important for development)
-    "fs.inotify.max_user_watches" = 524288; # For large projects
+    "fs.inotify.max_user_watches" = 524288;
     "fs.inotify.max_user_instances" = 512;
-    "fs.file-max" = 2097152; # Max open files
+    "fs.file-max" = 2097152;
 
-    # Disable core dumps system-wide WITHOUT abusing /dev/null as the target.
-    # A plain-path core_pattern is resolved in the CRASHING process's mount
-    # namespace and opened with O_CREAT as root: when a process crashes inside a
-    # sandbox (nix build, rootless docker, bubblewrap, ...) where /dev/null isn't
-    # the real device, the kernel creates a root-owned 0600 regular file there,
-    # which leaks back to the host /dev/null -> every later `>/dev/null` gets
-    # EACCES, OS-wide and recurring. The `|` pipe form runs the helper in the
-    # INIT namespace and writes no file, so dumps are discarded with zero chance
-    # of clobbering /dev/null.
-    "kernel.core_pattern" = "|${pkgs.coreutils}/bin/true"; # discard, never touch /dev/null
+    # Pipe form, not /dev/null: a plain path is opened in the crashing process's
+    # namespace, so a crash in a sandbox can leave a root-owned file as host /dev/null.
+    "kernel.core_pattern" = "|${pkgs.coreutils}/bin/true";
   };
 
-  # ===========================
-  # Nix Store Optimizations
-  # ===========================
-
   nix.settings = {
-    # Auto-optimize store (hard-link identical files)
     auto-optimise-store = true;
-
-    # Parallel builds (adjust based on your CPU - you have 8 cores)
     max-jobs = "auto";
-    cores = lib.mkDefault 6; # Leave 2 cores free for system responsiveness (8-core G14; hosts may override)
-
-    # Build cache and compression
+    cores = lib.mkDefault 6; # leave 2 of the G14's 8 cores free
     builders-use-substitutes = true;
-
-    # Keep build logs compressed
     compress-build-log = true;
   };
 
-  # Automatic garbage collection (keep system clean)
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-older-than 14d"; # Keep last 2 weeks
+    options = "--delete-older-than 14d";
   };
 
-  # ===========================
-  # System Journal & Logs
-  # ===========================
-
-  # Limit journal size to save SSD wear and space
   services.journald.extraConfig = ''
     SystemMaxUse=500M
     SystemMaxFileSize=50M
     MaxRetentionSec=7day
   '';
 
-  # ===========================
-  # Additional Performance Tweaks
-  # ===========================
-
-  # Memory Management: Prevent system freezes under high memory pressure
-  # ZRAM: Compressed RAM block for better memory efficiency
   zramSwap = {
     enable = true;
-    memoryPercent = 50; # Use 50% of RAM for compressed swap
-    algorithm = "zstd"; # Good balance of speed/compression for battery
+    memoryPercent = 50;
+    algorithm = "zstd";
   };
 
-  # EarlyOOM: Kill processes before system freezes
   services.earlyoom = {
     enable = true;
-    freeMemThreshold = 5; # Kill processes when free memory < 5%
-    freeSwapThreshold = 5; # Kill processes when free swap < 5%
-    # Avoid killing critical system processes
+    freeMemThreshold = 5;
+    freeSwapThreshold = 5;
     extraArgs = [
       "-g"
       "--avoid"
@@ -116,13 +69,8 @@
     ];
   };
 
-  # Disable core dumps (save disk space and I/O)
   systemd.coredump.enable = false;
-
-  # Faster boot
   systemd.services.systemd-udev-settle.enable = false;
-
-  # Optimize systemd timeouts
   systemd.extraConfig = ''
     DefaultTimeoutStopSec=10s
     DefaultTimeoutStartSec=10s

@@ -1,4 +1,3 @@
-# Editors and IDEs. VSCodium and Zed come from the nixpkgs-editors pin.
 {pkgs, ...}: let
   inherit (pkgs.pinned) dev;
 in {

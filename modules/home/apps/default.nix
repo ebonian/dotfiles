@@ -1,4 +1,3 @@
-# Everyday desktop applications.
 {
   imports = [
     ./communication.nix

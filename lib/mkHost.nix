@@ -1,15 +1,4 @@
-# Builds one NixOS machine.
-#
-# Every host gets: the pinned-package overlay, modules/nixos/core, the user's
-# account (users/<user>/nixos.nix), Hyprland's NixOS module and home-manager
-# with modules/home/core + users/<user>/home.nix.
-#
-# Everything else is opt-in: hosts/<hostname>/default.nix imports the NixOS
-# groups it wants (desktop, dev, hardware/*), and hosts/<hostname>/home.nix,
-# if present, imports the home-manager groups (desktop, browsers, dev, apps).
-#
-# `user` and `hostname` are passed to every NixOS and home-manager module as
-# module arguments.
+# Builds one NixOS machine; hosts opt into module groups in hosts/<hostname>/{default,home}.nix.
 {inputs}: {
   hostname,
   system ? "x86_64-linux",

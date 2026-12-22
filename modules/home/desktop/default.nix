@@ -1,5 +1,4 @@
-# Hyprland desktop: compositor config, bar, launcher, notifications, terminal,
-# file manager and Wayland utilities.
+# Hyprland desktop session and its apps.
 {
   imports = [
     ./hyprland.nix

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# The one quiet line under the lock screen's password (hyprlock.conf):
-#   21:58   󰂄 97%
-# all in gray; the battery part turns red when low and not charging. Without a
-# battery, just the time.
+# Time and battery line under the lock screen's password (hyprlock.conf)
 line=$(date +%H:%M)
 for bat in /sys/class/power_supply/BAT*; do
     [ -r "$bat/capacity" ] || continue

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Dragging the indicator's bar: osd-set.sh volume|mic|brightness PERCENT
-# Sets the level and keeps the indicator's number in step.
+# Indicator bar drag: osd-set.sh volume|mic|brightness PERCENT
 kind=$1 level=$2
 [[ $kind =~ ^(volume|mic|brightness)$ && $level =~ ^[0-9]+$ ]] || exit 1
 ((level > 100)) && level=100

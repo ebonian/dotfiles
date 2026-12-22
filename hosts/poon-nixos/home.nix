@@ -1,5 +1,4 @@
-# Home-manager groups for this machine (modules/home/core and users/poon/home.nix
-# are always included by lib/mkHost.nix).
+# Home-manager groups for this machine (core is always included by lib/mkHost.nix).
 {
   imports = [
     ../../modules/home/desktop
@@ -8,6 +7,6 @@
     ../../modules/home/apps
   ];
 
-  # G14-only Hyprland settings (asusctl, supergfxctl, panel scale/refresh).
+  # G14-only Hyprland settings.
   home.file.".config/hypr/host.lua".source = ./hyprland.lua;
 }

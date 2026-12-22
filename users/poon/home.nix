@@ -1,22 +1,16 @@
-# poon's identity and per-user settings, the same on every machine. Which
-# program groups a machine gets is chosen in hosts/<host>/home.nix.
+# Per-user settings shared by every machine; program groups are chosen in hosts/<host>/home.nix.
 {
   config,
   pkgs,
   ...
 }: {
-  # Enable home manager
   programs.home-manager.enable = true;
 
   home.username = "poon";
   home.homeDirectory = "/home/poon";
 
-  # SSH configurations
-  # ~/.ssh/config is written as a mutable regular file by the activation
-  # script below (single owner). Do NOT re-enable programs.ssh: it makes
-  # home-manager fight over the same file and breaks every rebuild with
-  # "Existing file ... would be clobbered by backing up" (AddKeysToAgent
-  # is already set in the file content).
+  # Written by activation as a mutable file. Don't re-enable programs.ssh: it fights over the
+  # same file and breaks rebuilds ("would be clobbered").
   home.activation.sshConfig = config.lib.dag.entryAfter ["writeBoundary"] ''
     run ${pkgs.coreutils}/bin/install -m 0600 -D \
       ${pkgs.writeText "ssh-config" ''
@@ -25,21 +19,13 @@
         User poon
         LocalForward 4938 localhost:4938
         LocalForward 8787 localhost:8787
-        # Remote 3000-3999 land on 30000-30999 here (remote port + 27000),
-        # so a local dev server can keep using 3000-3999 on this machine
-        # without colliding. ssh has no range syntax, so the 1000 lines are
-        # generated.
+        # Remote 3000-3999 -> local 30000-30999, so local dev servers don't collide.
         ${pkgs.lib.concatMapStringsSep "\n  " (p: "LocalForward ${toString (p + 27000)} localhost:${toString p}") (pkgs.lib.range 3000 3999)}
-        # Lets the remote's ~/bin/xclip shim read this machine's clipboard,
-        # so Ctrl+V pastes images into Claude Code running over SSH.
-        # Served by clipboard-bridge.service (modules/home/desktop/clipboard-bridge.nix).
+        # Lets the remote's xclip shim read this clipboard (clipboard-bridge.service).
         RemoteForward 127.0.0.1:47777 127.0.0.1:47777
         ServerAliveInterval 30
         ServerAliveCountMax 3
-        # No multiplexing for this host. With ControlPersist the first ssh
-        # forks the master into the background, but the LocalForward
-        # listeners stay in the foreground mux client, which never
-        # accept()s -- every forwarded port silently hangs.
+        # No multiplexing: LocalForwards in a ControlPersist mux client never accept(), so ports hang.
         ControlMaster no
         ControlPath none
 
@@ -58,23 +44,19 @@
       "$HOME/.ssh/config"
   '';
 
-  # Git configurations
   programs.git = {
     enable = true;
     userName = "ebonian";
     userEmail = "52095091+ebonian@users.noreply.github.com";
     extraConfig = {
       init.defaultBranch = "main";
-      # Only pushes go over SSH. A blanket insteadOf also sent every background
-      # HTTPS fetch (e.g. Claude Code's plugin checks) through SSH, so gpg-agent
-      # kept popping up a passphrase prompt for the key.
+      # Only pushes over SSH; SSH fetches made gpg-agent prompt for the key passphrase.
       url = {
         "ssh://git@github.com" = {
           pushInsteadOf = "https://github.com";
         };
       };
-      # HTTPS fetches of private repos log in with gh's token (as `gh auth
-      # setup-git` would), no prompt.
+      # HTTPS fetches authenticate with gh's token.
       credential."https://github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
     };
     ignores = [
@@ -83,13 +65,12 @@
     ];
   };
 
-  # Setup editor variable
   programs.bash.sessionVariables = {
     EDITOR = "nvim";
   };
   home.sessionVariables = {
     EDITOR = "nvim";
-    # Ensure tofi and other launchers can find desktop entries from home-manager
+    # So launchers (tofi) find home-manager desktop entries.
     XDG_DATA_DIRS = "$HOME/.nix-profile/share:$XDG_DATA_DIRS";
   };
 

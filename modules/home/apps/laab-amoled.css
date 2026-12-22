@@ -1,19 +1,9 @@
-/* LAAB AMOLED theme: Discord-"Midnight"-style surfaces (pure black panes,
- * near-black cards and rows) with LINE's own accents kept (green bubbles,
- * badges, pins). Loaded by pkgs/laab/user-css.patch as
- * ~/.config/laab/user.css; restart LAAB after a change.
- *
- * The app's palette is the --color-* variables in desktop/src/index.css.
- * They live in Tailwind's `@layer theme`, so these unlayered values win.
- * `html:root` outranks the app's own unlayered `:root` rule. Variables not
- * set here (outgoing bubble, LINE green, badge red, pin, mention, verified,
- * bookmark) keep the app's values.
- */
+/* LAAB AMOLED theme, loaded as ~/.config/laab/user.css by pkgs/laab/user-css.patch.
+ * Overrides the app's --color-* variables; `html:root` outranks the app's own `:root`. */
 
 html:root {
-  color-scheme: dark; /* dark even when the system is light */
+  color-scheme: dark;
 
-  /* Surfaces */
   --color-rail: #000000;
   --color-list: #000000;
   --color-chat: #000000;
@@ -24,16 +14,14 @@ html:root {
   --color-popover: #111214;
   --color-date-chip: rgb(17 18 20 / 0.85);
 
-  /* Incoming bubbles; outgoing stays LINE green. */
+  /* Outgoing bubbles keep LINE green. */
   --color-incoming: #1c1d21;
 
-  /* Text and icons */
   --color-primary: #f2f3f5;
   --color-secondary: #949ba4;
   --color-rail-icon: #80848e;
   --color-rail-icon-active: #f2f3f5;
 
-  /* Menus */
   --color-menu: #111214;
   --color-menu-hover: #1e1f23;
   --color-menu-text: #dbdee1;
@@ -44,7 +32,6 @@ html:root .chip-text {
   color: #80848e;
 }
 
-/* Thin, dark scrollbars. */
 html:root ::-webkit-scrollbar-thumb {
   background: #1e1f22;
 }

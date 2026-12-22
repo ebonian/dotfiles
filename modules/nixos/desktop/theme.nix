@@ -1,5 +1,4 @@
 {
-  # Qt
   qt = {
     enable = true;
     platformTheme = "gnome";

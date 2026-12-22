@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-# Keyboard backlight up/down (FN+F3 / FN+F2). The G14's backlight has 4 levels
-# (0-3) under asus::kbd_backlight; brightnessctl clamps at both ends.
+# Keyboard backlight (FN+F2/F3): 4 levels, brightnessctl clamps at both ends
 dev='asus::kbd_backlight'
 
 case "$1" in

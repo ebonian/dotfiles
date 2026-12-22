@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Toggle the discrete NVIDIA RTX 4060 between:
-#   Integrated -> dGPU fully powered off (best battery, mobile use)
-#   Hybrid     -> dGPU available on demand (needed for external monitors / CUDA / NVENC)
-#
-# Switching modes requires LOGGING OUT of the Hyprland session to take effect
-# (supergfxd needs the GPU to be free). Always switch back to Hybrid BEFORE
-# plugging in an external monitor — the HDMI/USB-C outputs are muxed to the dGPU.
+# Toggle the dGPU between Integrated (off) and Hybrid (on demand); applies after logout.
+# External monitors need Hybrid: the HDMI/USB-C outputs are wired to the dGPU.
 
 current="$(supergfxctl -g)"
 

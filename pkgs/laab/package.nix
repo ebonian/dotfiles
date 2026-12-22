@@ -1,14 +1,5 @@
-# LAAB -- a LINE client built with Tauri on line-rs. Upstream
-# (softnetics/laab) is macOS only; this builds the Linux port from
-# ModzabazeR's `linux-port` branch. Not in nixpkgs, so it's packaged here in
-# place of upstream's scripts/linux/install.sh (which needs mise + ~/.local).
-#
-# Called from pkgs.pinned.desktop (overlays/default.nix): the deps need a
-# newer Rust than the 25.05 base has.
-#
-# To bump: point `rev` at the new branch head, set the three hashes to
-# lib.fakeHash, then `just build` and paste each "got:" hash back in turn
-# (src, then pnpmDeps, then cargoHash).
+# LAAB (Tauri LINE client): Linux port from ModzabazeR's `linux-port` branch; not in nixpkgs.
+# Bump: new `rev`, set the three hashes to lib.fakeHash, `just build`, paste each "got:" hash.
 {
   lib,
   rustPlatform,
@@ -54,17 +45,14 @@ in
     };
 
     patches = [
-      # Memory: WebKit "document browser" cache model (see the patch).
+      # Lower WebKit memory use ("document browser" cache model).
       ./webkit-cache-model.patch
       # Loads ~/.config/laab/user.css into LAAB's pages (theming).
       ./user-css.patch
     ];
 
-    # The font stack is macOS-only names then `sans-serif`, which here is
-    # Noto Sans Thai -- no Latin glyphs. With <html lang="th"> WebKit's
-    # per-glyph fallback for Latin then lands on FreeSerif (fontconfig:
-    # `:charset=42:lang=th` -> FreeSerif). Name the Linux fonts explicitly so
-    # Latin comes from Noto Sans and Thai from Noto Sans Thai.
+    # The `sans-serif` fallback is Noto Sans Thai (no Latin), so Latin text fell back to
+    # FreeSerif; name the Linux fonts explicitly.
     postPatch = ''
       substituteInPlace desktop/src/index.css \
         --replace-fail '"Thonburi", sans-serif;' '"Thonburi", "Noto Sans", "Noto Sans Thai", sans-serif;'
@@ -89,9 +77,7 @@ in
       openssl
       webkitgtk_4_1
       libheif
-      # nixpkgs' cargo setup hook makes these -sys crates link system libs
-      # (AWS_LC_SYS_USE_SYSTEM, LIBSQLITE3_SYS_USE_PKG_CONFIG) instead of
-      # building their bundled copies.
+      # The cargo setup hook makes these -sys crates link system libs instead of bundled copies.
       aws-lc # rustls
       sqlcipher # rusqlite bundled-sqlcipher
     ];
@@ -101,8 +87,7 @@ in
     # The tests want fixtures, a keyring and a display.
     doCheck = false;
 
-    # Video send/thumbnails shell out to ffmpeg/ffprobe; the screen QR scan
-    # to slurp + grim. They're looked up on PATH, so put them there.
+    # ffmpeg (video) and slurp + grim (screen QR scan) are looked up on PATH.
     preFixup = ''
       gappsWrapperArgs+=(--prefix PATH : ${lib.makeBinPath [ffmpeg grim slurp]})
     '';

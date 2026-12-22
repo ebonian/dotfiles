@@ -1,4 +1,3 @@
-# Terminal tools.
 {pkgs, ...}: let
   inherit (pkgs.pinned) unstable;
 in {
@@ -20,7 +19,7 @@ in {
 
     zip
     unzip
-    p7zip # 7z support
-    unrar # RAR support
+    p7zip
+    unrar
   ];
 }

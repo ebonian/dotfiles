@@ -19,10 +19,7 @@
       path = "${config.xdg.dataHome}/zsh/history";
     };
     autosuggestion.enable = true;
-    # Terminals start with a 1024 soft fd limit (hard is 524288). `ssh
-    # poon-pc-wsl` binds 1000 LocalForwards on both 127.0.0.1 and ::1 --
-    # ~2000 sockets -- so at 1024 it fails with "cannot listen to port" and
-    # "dup() in/out/err failed". Raising the soft limit needs no privilege.
+    # Raise the 1024 soft fd limit: poon-pc-wsl's 1000 LocalForwards need ~2000 sockets.
     initContent = ''
       ulimit -Sn 65536 2>/dev/null
     '';

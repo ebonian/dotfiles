@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
-# Extra load stats for the left island (defpoll, only while it's hovered):
-#   {"gpu":"active","gfx":"Hybrid","profile":"performance",
-#    "watts":17.4,"charging":true,"fan":3600,"fans":"2700 · 3000 · 3600"}
-# Anything this machine doesn't have comes out empty / 0, and its stat hides.
+# Extra stats for the left island, polled only while it's hovered.
+# Anything this machine lacks comes out empty / 0, and its stat hides.
 
-# dGPU power state (active / suspended / off) and graphics mode, via supergfxctl
+# dGPU power state and graphics mode
 gpu=$(supergfxctl -S 2>/dev/null)
 gfx=$(supergfxctl -g 2>/dev/null)
 
-# platform profile: performance / balanced / quiet (low-power on some machines)
 profile=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null)
 
-# battery power in watts: current (µA) × voltage (µV); power_now is empty here
+# watts = µA × µV; power_now is empty here
 watts=0 charging=false
 for bat in /sys/class/power_supply/BAT*; do
     [ -r "$bat/current_now" ] || continue
@@ -21,7 +18,7 @@ for bat in /sys/class/power_supply/BAT*; do
     break
 done
 
-# fans (the asus hwmon on this laptop): fastest one, and all of them for the tooltip
+# fastest fan, plus all of them for the tooltip
 fan=0 fans=""
 for h in /sys/class/hwmon/hwmon*; do
     compgen -G "$h/fan*_input" >/dev/null || continue

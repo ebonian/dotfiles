@@ -5,7 +5,7 @@
 }: {
   fonts = {
     packages = with pkgs; [
-      # Standard Xorg fonts for VNC Viewer
+      # for VNC Viewer
       xorg.fontadobe100dpi
       xorg.fontadobe75dpi
       xorg.fontbh100dpi
@@ -33,15 +33,9 @@
         monospace = ["CaskaydiaCove Nerd Font"];
       };
 
-      # Thai glyph fallback -> Noto Sans Thai (not FreeSerif).
-      #
-      # When a page has no lang="th", Chromium/Brave fall back per character
-      # with a pattern of just {charset: <that char>, lang: en}. The weak
-      # sans-serif preference loses to the `en` lang score, and FreeSerif
-      # (pulled in by enableDefaultPackages, covers Thai *and* Latin) wins --
-      # so Thai renders in a looped serif. fontconfig has no "charset
-      # intersects" test, only "contains", so emit one strong-family rule per
-      # codepoint in the Thai block (U+0E01..U+0E5B).
+      # Without lang="th", Chromium falls back per character and FreeSerif wins
+      # for Thai. fontconfig can only test "charset contains", so add one strong
+      # rule per Thai codepoint (U+0E01..U+0E5B).
       # Verify: fc-match ':charset=0e25:lang=en' family  -> Noto Sans Thai
       localConf = let
         rule = cp: ''

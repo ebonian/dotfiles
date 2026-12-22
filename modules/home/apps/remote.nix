@@ -1,4 +1,3 @@
-# Remote desktop and streaming clients.
 {
   config,
   pkgs,
@@ -7,19 +6,14 @@
   inherit (pkgs.pinned) unstable;
 in {
   home.packages = with pkgs; [
-    remmina # RDP/VNC/SPICE remote desktop (FreeRDP-backed)
+    remmina
     realvnc-vnc-viewer
-    moonlight-qt # Moonlight game/desktop streaming client (NVIDIA GameStream/Sunshine)
+    moonlight-qt
     unstable.trayscale
   ];
 
-  # Remmina preferences
-  # Seed remmina.pref ONCE with best-quality image scaling
-  # (GDK_INTERP_HYPER = 3). This makes a "Scaled" RDP session — where the
-  # remote keeps the host's own resolution and Remmina shrinks the picture
-  # to fit our window — stay sharp instead of looking blurry/aliased.
-  # Written only if absent: Remmina owns this file and rewrites it on exit,
-  # so (unlike the SSH config above) we must NOT clobber it every rebuild.
+  # Seeded once for sharp scaled RDP (GDK_INTERP_HYPER = 3). Remmina rewrites the file on exit,
+  # so never overwrite it.
   home.activation.remminaPref = config.lib.dag.entryAfter ["writeBoundary"] ''
     if [ ! -e "$HOME/.config/remmina/remmina.pref" ]; then
       run ${pkgs.coreutils}/bin/install -m 0644 -D \

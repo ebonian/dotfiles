@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
-# Try Hyprland (and eww top-island) config edits live, without a rebuild.
-#
-#   just hypr dev      point ~/.config/hypr and ~/.config/eww at this repo's
-#                      files: every save reloads Hyprland at once; after
-#                      an eww edit run `just hypr reload`
-#   just hypr off      back to the built config (your repo edits are kept)
-#   just hypr revert   throw away uncommitted Hyprland edits in the repo
+# Try Hyprland and eww config edits live, without a rebuild.
+#   just hypr dev      link ~/.config/hypr and ~/.config/eww into the repo
+#   just hypr off      back to the built config (repo edits kept)
+#   just hypr revert   discard uncommitted Hyprland/eww edits
 #   just hypr status   (default) mode, edited files, config errors
-#   just rebuild       makes the edits permanent; it leaves live mode first
-#
-# Live mode swaps home-manager's links for links into the repo. Those files are
-# marked `force` in modules/home/desktop/{hyprland,eww}.nix, so a plain
-# `nixos-rebuild switch` replaces the swapped links too. They aren't flagged
-# as collisions.
+#   just hypr reload   reload Hyprland and eww (eww doesn't see saves through the links)
+# The links are `force` in {hyprland,eww}.nix, so a rebuild replaces them without a collision.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,7 +15,7 @@ hostfile=hosts/$host/hyprland.lua
 ewwsrc=modules/home/desktop/eww
 hypr=$HOME/.config/hypr
 eww=$HOME/.config/eww
-# The active home-manager generation's files: what the built links point at.
+# what the built links point at
 built=$(readlink -f "$HOME/.local/state/home-manager/gcroots/current-home/home-files")
 
 paths=("$src" "$ewwsrc")
@@ -45,7 +38,7 @@ reload() {
     fi
 }
 
-# "<path under ~>|<repo path>" for every file live mode links.
+# "<path under ~>|<repo path>" for every file live mode links
 live_links() {
     echo ".config/hypr/hyprland.lua|$src/hyprland.lua"
     echo ".config/hypr/scripts|$src/scripts"
@@ -54,8 +47,7 @@ live_links() {
         echo ".config/hypr/configs/${f##*/}|$src/configs/${f##*/}"
     done
     if [ -f "$repo/$hostfile" ]; then echo ".config/hypr/host.lua|$hostfile"; fi
-    # eww's files are linked one by one (home-manager links them that way, so
-    # its scripts/ is a real directory).
+    # one by one: home-manager links eww's files that way, so scripts/ is a real directory
     for f in "$repo/$ewwsrc"/eww.* "$repo/$ewwsrc"/scripts/*; do
         [ -f "$f" ] || continue
         echo ".config/eww/${f#"$repo/$ewwsrc"/}|${f#"$repo"/}"
@@ -73,8 +65,7 @@ dev() {
     reload
 }
 
-# Put back the built links. Links into the repo with no built counterpart
-# (files added while live) are removed.
+# repo links with no built counterpart (files added while live) are removed
 off() {
     local quiet=${1:-} link rel
     is_live || { [ -n "$quiet" ] || echo "Already on the built config."; return 0; }

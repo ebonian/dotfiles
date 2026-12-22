@@ -1,9 +1,5 @@
-# Helium browser (https://helium.computer) -- privacy-focused, ungoogled-chromium
-# based. Not in nixpkgs, so this wraps the upstream x86_64 AppImage.
-#
-# To bump: change `version`, then
-#   nix store prefetch-file --json <url> | jq -r .hash
-# and paste the result into `hash`.
+# Helium browser: not in nixpkgs, so this wraps the upstream AppImage.
+# Bump: change `version`, then put `nix store prefetch-file --json <url> | jq -r .hash` in `hash`.
 {
   lib,
   appimageTools,

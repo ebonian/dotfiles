@@ -1,25 +1,16 @@
 #!/usr/bin/env bash
 # Volume / brightness keys:
 #   level.sh volume|brightness up|down     press (the binds are `repeating`)
-#   level.sh release volume|brightness     the keys' release binds
-#
-# A tap moves to the next multiple of 5% (1 → 5 → 10, 12 → 10), so levels stay
-# on the 5% grid; brightness bottoms out at 1%, never off. Held down, the step
-# starts fine (1%) and grows 20% per repeat up to 6%, so a short hold nudges
-# and a long hold sweeps the whole range in about a second. Volume up also
-# unmutes, like most systems do. The level shows in the eww workspaces island
-# (eww scripts/osd.sh).
+#   level.sh release volume|brightness     key release
+# A tap snaps to the 5% grid; a hold accelerates from 1% to 6% per repeat.
 
 TAP=5        # % for a single press (and the grid taps snap to)
 START=1      # % for the first repeat
 GROWTH=1.2   # step multiplier per repeat
 MAX=6        # % cap per repeat
 
-# Press vs. hold comes from the key itself, not from timing: the press bind
-# (repeating) marks the key down, a release bind (`level.sh release KIND`)
-# clears it, and any call while it's down is a repeat. A mark older than a
-# second (repeats are 40 ms apart; the first comes after 600 ms) is stale,
-# in case a release went missing.
+# A call while the key's mark exists is a repeat; the release bind clears it.
+# Marks older than 1s are stale (lost release).
 state=${XDG_RUNTIME_DIR:-/tmp}/hypr-level-$2
 now=$(($(date +%s%N) / 1000000))
 
@@ -49,7 +40,7 @@ fi
 echo "$now $count $dir" >"$state"
 
 sink=@DEFAULT_AUDIO_SINK@
-dev='amdgpu_bl*' # the AMD panel backlight; NVIDIA adds a phantom nvidia_0 one
+dev='amdgpu_bl*' # not NVIDIA's phantom nvidia_0
 if [[ $kind == volume ]]; then
     cur=$(wpctl get-volume "$sink" | awk '{ printf "%d", $2 * 100 + 0.5 }')
     low=0
@@ -59,7 +50,6 @@ else
 fi
 
 if ((count == 0)); then
-    # tap: next step on the 5% grid
     if [[ $dir == up ]]; then
         new=$(((cur / TAP + 1) * TAP))
     else

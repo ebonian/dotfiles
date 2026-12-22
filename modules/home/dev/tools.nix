@@ -1,4 +1,3 @@
-# Databases, API clients, hardware/serial tools and cloud CLIs.
 {pkgs, ...}: let
   inherit (pkgs.pinned) unstable dev;
 in {

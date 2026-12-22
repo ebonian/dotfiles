@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Workspaces for the eww islands: prints a JSON list of the normal (non-special)
-# workspaces, [{"id":1,"active":true}, ...], then again on every Hyprland
-# workspace event.
+# Normal workspaces as JSON ([{"id":1,"active":true}, ...]), re-emitted on
+# every Hyprland workspace event.
 
 emit() {
     local active

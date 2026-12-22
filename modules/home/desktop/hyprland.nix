@@ -4,13 +4,8 @@
   pkgs,
   ...
 }: {
-  # programs.kitty.enable = true; # required for the default Hyprland config
-
-  # Symlink individual config files, but NOT monitors.lua/workspaces.lua
-  # so that nwg-displays can write to them. Hyprland 0.57+ reads only Lua.
-  #
-  # `force` on everything `just hypr dev` re-points at the repo (scripts/hypr.sh):
-  # a rebuild then replaces those links instead of flagging a collision.
+  # Not monitors.lua/workspaces.lua: nwg-displays writes those.
+  # `force`: `just hypr dev` re-points these at the repo; a rebuild replaces them without a collision.
   home.file =
     {
       ".config/hypr/hyprland.lua" = {
@@ -18,11 +13,11 @@
         force = true;
       };
       ".config/hypr/hyprpaper.conf" = {
-        source = ./hyprland/hyprpaper.conf; # hyprpaper still uses hyprlang
+        source = ./hyprland/hyprpaper.conf;
         force = true;
       };
       ".config/hypr/hyprlock.conf" = {
-        source = ./hyprland/hyprlock.conf; # hyprlock still uses hyprlang too
+        source = ./hyprland/hyprlock.conf;
         force = true;
       };
       ".config/hypr/scripts" = {
@@ -30,17 +25,13 @@
         force = true;
       };
       ".config/hypr/wallpapers".source = ./hyprland/wallpapers;
-      # Required last by hyprland.lua. Hosts with machine-specific Hyprland
-      # settings override this with their own file (see hosts/poon-nixos/home.nix).
+      # required by hyprland.lua; hosts override it (see hosts/poon-nixos/home.nix)
       ".config/hypr/host.lua" = {
         source = lib.mkDefault (pkgs.writeText "hypr-host.lua" "-- No host-specific Hyprland settings.\n");
         force = true;
       };
     }
-    # Every configs/*.lua, one link per file, so a new file only needs
-    # `git add` plus its require() in hyprland.lua. Not one link for the whole
-    # directory: ~/.config/hypr/configs is already a real directory, and
-    # home-manager would move it aside as a backup.
+    # one link per file: ~/.config/hypr/configs is a real directory home-manager would back up
     // lib.mapAttrs' (name: _:
       lib.nameValuePair ".config/hypr/configs/${name}" {
         source = ./hyprland/configs/${name};

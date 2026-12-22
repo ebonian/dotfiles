@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-# Interactive cleanup of old NixOS builds (system generations). Run via `just clean`.
-#
-#   ↑/↓ move   space select   enter confirm   esc quit
-#
-# Picking builds deletes just those generations. "Everything old" deletes all
-# old generations of every profile (system + home-manager + user). Both then
-# garbage-collect the store and refresh the boot menu so deleted builds
-# disappear from it.
+# Interactive cleanup of old NixOS generations (`just clean`), then GC.
+# "Everything old" also deletes old home-manager and user-profile generations.
 set -euo pipefail
 
-# gum draws the picker. It's installed system-wide; before the first rebuild
-# that adds it, borrow it from the base nixpkgs this flake already locks.
+# before the first rebuild that installs gum, borrow it from the locked nixpkgs
 if ! command -v gum >/dev/null; then
   repo=$(cd "$(dirname "$0")/.." && pwd)
   node=$(jq -r '.nodes.root.inputs.nixpkgs' "$repo/flake.lock")
@@ -21,7 +14,6 @@ fi
 profile=/nix/var/nix/profiles/system
 booted=$(readlink -f /run/booted-system)
 
-# One line per build, newest first: "422  Fri 19 Dec 22:41  kernel 6.14.11  (booted)"
 gens=$(nixos-rebuild list-generations --json 2>/dev/null)
 current=$(jq -r '.[] | select(.current) | .generation' <<<"$gens")
 lines=()
@@ -53,8 +45,7 @@ picked=$(gum choose --no-limit --height 20 \
 
 if grep -qxF "$ALL" <<<"$picked"; then
   gum confirm "Delete ALL ${#lines[@]} old builds and old home-manager generations, then garbage-collect?" || exit 0
-  # Old home-manager / user-profile generations live under ~/.local/state,
-  # which root's pass doesn't touch, so run it once as you and once as root.
+  # home-manager/user generations live under ~/.local/state, which root's pass skips
   nix-collect-garbage -d
   sudo nix-collect-garbage -d
 else
@@ -64,7 +55,7 @@ else
   sudo nix-collect-garbage
 fi
 
-# Rewrite the systemd-boot menu so the deleted builds no longer show up.
+# drop the deleted builds from the boot menu
 sudo /run/current-system/bin/switch-to-configuration boot >/dev/null
 
 free_after=$(df --output=avail -B1 /nix/store | tail -1)

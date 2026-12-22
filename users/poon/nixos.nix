@@ -1,6 +1,5 @@
-# poon's account. Home-manager side: ./home.nix.
+# Home-manager side: ./home.nix.
 {
-  # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.poon = {
     isNormalUser = true;
     description = "Poon";

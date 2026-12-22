@@ -1,4 +1,3 @@
-# Minecraft (Prism Launcher) with a pinned JDK 25.
 {
   config,
   pkgs,

@@ -5,7 +5,7 @@ host := `hostname`
 default:
     @just --list
 
-# Build and switch to this machine's configuration (leaves Hyprland live mode first)
+# Build and switch (leaves Hyprland live mode first)
 rebuild:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -14,16 +14,16 @@ rebuild:
     bash scripts/hypr.sh reload
     exit $rc
 
-# Try Hyprland config edits without rebuilding: dev (live from repo) | off | revert | status
+# Live Hyprland/eww edits: dev | off | revert | status | reload
 hypr cmd="status":
     @bash scripts/hypr.sh {{cmd}}
 
-# Build without switching, then list what would change against the running system
+# Build without switching and diff against the running system
 build:
     nixos-rebuild build --flake .#{{host}}
     nix store diff-closures /run/current-system ./result
 
-# Update one flake input; with no argument, list the inputs by update tier
+# Update one flake input; no argument lists them
 update input="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -46,7 +46,7 @@ pin input commit:
     nix flake update {{input}}
     echo "Now update the version comment above {{input}} in flake.nix."
 
-# Evaluate every host without building (quick sanity check after edits)
+# Evaluate every host without building
 check:
     nix flake check --no-build
 
@@ -54,6 +54,6 @@ check:
 fmt:
     alejandra --quiet .
 
-# Pick old builds to delete (arrows + space), or wipe everything old; then GC + refresh boot menu
+# Delete old builds interactively, then GC
 clean:
     bash scripts/clean.sh
