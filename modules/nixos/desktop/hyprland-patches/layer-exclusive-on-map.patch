@@ -1,0 +1,27 @@
+dotfiles patch: a layer reserves its room (exclusive zone) only once it's
+mapped, not from its first bufferless commit. Stock Hyprland moves the
+windows and the other layers a frame or more before the layer appears, so the
+top bar (eww bar_strip, SUPER+B) sliding in trailed the screen corners it
+pushes down, and a line of wallpaper showed between them on an empty
+workspace. onMap arranges the layers again, in the frame its slide starts.
+
+diff -ru b/src/render/Renderer.cpp c/src/render/Renderer.cpp
+--- b/src/render/Renderer.cpp	2026-12-22 15:59:54.590958328 +0700
++++ c/src/render/Renderer.cpp	2026-12-22 16:15:00.132104217 +0700
+@@ -3042,7 +3042,15 @@
+ 
+         ls->m_geometry = box;
+ 
+-        applyExclusive(*usableArea, PSTATE->anchor, PSTATE->exclusive, PSTATE->exclusiveEdge, PSTATE->margin.top, PSTATE->margin.right, PSTATE->margin.bottom, PSTATE->margin.left);
++        // dotfiles patch (layer-exclusive-on-map.patch): a layer reserves its
++        // room once it's mapped, not from its first (bufferless) commit.
++        // Otherwise the windows and the other layers move a frame or more
++        // before it appears, and a bar sliding in trails what it pushes (a line
++        // of wallpaper between it and the screen corners). Mapping arranges
++        // again (CLayerSurface::onMap), in the same frame its slide starts.
++        if (ls->mapped())
++            applyExclusive(*usableArea, PSTATE->anchor, PSTATE->exclusive, PSTATE->exclusiveEdge, PSTATE->margin.top, PSTATE->margin.right, PSTATE->margin.bottom,
++                           PSTATE->margin.left);
+ 
+         if (Vector2D{box.width, box.height} != OLDSIZE)
+             ls->m_layerSurface->configure(box.size());

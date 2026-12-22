@@ -1,0 +1,13 @@
+--- a/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.cpp
++++ b/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.cpp
+@@ -814,7 +814,9 @@
+         const auto   USABLE         = usableArea();
+         const bool   isPrimaryHoriz = m_scrollingData->controller->isPrimaryHorizontal();
+         const double usablePrimary  = isPrimaryHoriz ? USABLE.w : USABLE.h;
+-        const double newOffset      = std::clamp(m_scrollingData->controller->getOffset(), 0.0, std::max(m_scrollingData->maxWidth() - usablePrimary, 1.0));
++        // at most 0 when what's left fits the screen: 1.0 left a lone column
++        // 1px off to the left, the wallpaper showing down the right edge
++        const double newOffset      = std::clamp(m_scrollingData->controller->getOffset(), 0.0, std::max(m_scrollingData->maxWidth() - usablePrimary, 0.0));
+         m_scrollingData->controller->setOffset(newOffset);
+     }
+ 

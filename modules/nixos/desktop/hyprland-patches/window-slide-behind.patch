@@ -1,0 +1,79 @@
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -13,6 +13,7 @@
+ #include "../pointer/PointerManager.hpp"
+ #include "../managers/input/InputManager.hpp"
+ #include "../animation/AnimationManager.hpp"
++#include "../config/shared/animation/AnimationTree.hpp" // dotfiles patch (window-slide-behind)
+ #include "../managers/fullscreen/FullscreenController.hpp"
+ #include "../managers/screenshare/ScreenshareManager.hpp"
+ #include "../desktop/view/window/Window.hpp"
+@@ -498,6 +499,33 @@
+         windows.emplace_back(w);
+     }
+ 
++    // dotfiles patch: tiled windows that are sliding in or out go under the
++    // others, so they pass behind their neighbours instead of over them.
++    // Stock draws a closing one right after the tiled windows, and an opening
++    // one (it has focus) last of them: both on top. Closing ones first...
++    renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_WINDOW_TILED, pWorkspace, mode);
++
++    // ...then opening ones, still moving to their place: still on the
++    // "windowsIn" animation, which ends in "windowsMove" (animatingIn alone
++    // isn't enough: a resize by the layout right after mapping ends it while
++    // the window is still sliding in). Their popups stay in the popup pass
++    // below.
++    const auto WINDOWSIN = ::Config::animationTree()->getAnimationPropertyConfig("windowsIn");
++    const auto OPENING   = [&WINDOWSIN](const PHLWINDOWREF& w) {
++        return w->positionAnimation()->isBeingAnimated() && (w->presentation().animatingIn() || w->positionAnimation()->getConfig().get() == WINDOWSIN.get());
++    };
++    for (auto& w : windows) {
++        if (!w || w->isFloating() || !OPENING(w))
++            continue;
++
++        const bool IGNORE_SPECIAL_CHECK = w->presentation().movingFromMonitor() && (w->m_workspace && !w->m_workspace->visible());
++
++        if (!IGNORE_SPECIAL_CHECK && SPECIAL != w->onSpecialWorkspace())
++            continue;
++
++        renderWindow(ctx, w.lock(), pMonitor, w->presentation().renderPresentation(mode), time, true, RENDER_PASS_MAIN);
++    }
++
+     // Non-floating main
+     for (auto& w : windows) {
+         if (w->isFloating())
+@@ -509,6 +537,9 @@
+         if (!IGNORE_SPECIAL_CHECK && SPECIAL != w->onSpecialWorkspace())
+             continue;
+ 
++        if (OPENING(w))
++            continue; // dotfiles patch: drawn above, under the others
++
+         // render active window after all others of this pass
+         if (w == Desktop::focusState()->window()) {
+             lastWindow = w.lock();
+@@ -526,8 +557,6 @@
+ 
+     lastWindow.reset();
+ 
+-    renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_WINDOW_TILED, pWorkspace, mode);
+-
+     // Non-floating popup
+     for (auto& w : windows) {
+         if (!w)
+--- a/src/desktop/view/animationControllers/WindowAnimationController.cpp
++++ b/src/desktop/view/animationControllers/WindowAnimationController.cpp
+@@ -43,6 +43,13 @@
+     if (!close) {
+         ctx.size.from = ENDSIZE;
+         ctx.pos.from  = ENDPOS;
++        // "popin 100%": the window opens in place, still. Start it a hair
++        // off its spot (invisible once rounded to pixels) so it still counts
++        // as animating in for the whole animation, as Renderer.cpp's
++        // draw-under-the-others for opening windows needs; with nothing to
++        // animate it would be skipped and drawn on top at once.
++        if (minPerc >= 1.F)
++            ctx.pos.from = GOALPOS + Vector2D{0.01, 0.01};
+     } else {
+         ctx.size.to = ENDSIZE;
+         ctx.pos.to  = ENDPOS;

@@ -5,47 +5,29 @@ $background: #000000;
   box-shadow: none;
 }
 
-.corners-left-alt {
-  margin: 0px;
-  border: 0px;
-  background-color: transparent;
-  padding: 16px;
-  border-radius: 16px;
-  box-shadow: -16px 16px 0px 0px $background;
+// ── Screen corners ──────────────────────────────────────────────────────────
+// 16px quarter circle; a stop past the gradient's 17px end would be clamped
+.screen-corner {
+  min-width: 16px;
+  min-height: 16px;
+
+  &.tl { background-image: radial-gradient(circle 17px at 100% 100%, transparent 15.5px, $background 16.5px); }
+  &.tr { background-image: radial-gradient(circle 17px at 0% 100%, transparent 15.5px, $background 16.5px); }
+  &.bl { background-image: radial-gradient(circle 17px at 100% 0%, transparent 15.5px, $background 16.5px); }
+  &.br { background-image: radial-gradient(circle 17px at 0% 0%, transparent 15.5px, $background 16.5px); }
 }
 
-.corners-right-alt {
-  margin: 0px;
-  border: 0px;
-  background-color: transparent;
-  padding: 16px;
-  border-radius: 16px;
-  box-shadow: 16px 16px 0px 0px $background;
-}
-
-.corners-left {
-  margin: 0px;
-  border: 0px;
-  background-color: transparent;
-  padding: 16px;
-  border-radius: 16px;
-  box-shadow: -16px -16px 0px 0px $background;
-}
-
-.corners-right {
-  margin: 0px;
-  border: 0px;
-  background-color: transparent;
-  padding: 16px;
-  border-radius: 16px;
-  box-shadow: 16px -16px 0px 0px $background;
+// hot corner (scripts/peek.sh)
+.hot-corner {
+  min-width: 3px;
+  min-height: 3px;
 }
 
 // ── Top islands ─────────────────────────────────────────────────────────────
 
 .island {
   background-color: $background;
-  // a hairline, just enough to lift the island off a black window
+  // hairline to lift the island off a black window
   border: 1px solid #262626;
   border-radius: 10px;
   min-height: 28px;
@@ -62,7 +44,6 @@ tooltip {
   border-radius: 10px;
 }
 
-// Workspaces: one "*" each, the active one white, the rest gray.
 .ws {
   // drop GTK's default button look
   background-image: none;
@@ -80,7 +61,7 @@ tooltip {
   }
 }
 
-// Volume / mic / brightness indicator inside the workspaces island
+// level indicator inside the workspaces island
 .osd {
   padding: 0px 2px;
 
@@ -93,6 +74,9 @@ tooltip {
 .osd-bar {
   min-width: 150px;
   margin: 0px 10px 0px 6px;
+  // fit the island's 28px (theme padding made it taller)
+  min-height: 0px;
+  padding: 11px 0px;
 
   trough {
     min-height: 4px;
@@ -133,20 +117,19 @@ tooltip {
     color: #9a9a9a;
   }
 
-  // a load stat that runs high shows on its own, in red
   &.hot, &.hot .value { color: #f53c3c; }
 
-  // muted / offline read as dimmed rather than as a different icon alone
   &.offline .icon { color: #6b6b6b; }
 }
 
-// Nerd Font glyphs render at different visual sizes; even them out.
+// even out Nerd Font glyph sizes
 .memory .icon { font-size: 16px; }
 .temperature .icon { font-size: 14px; }
 .dgpu .icon { font-size: 18px; }
-.volume .icon { font-size: 17px; }
-.battery .icon { font-size: 17px; }
-.battery.charging .icon { font-size: 13px; }
+// the battery's negative margin keeps the island's height
+.vpn, .volume { .icon { font-size: 18px; } }
+.network .icon { font-size: 21px; }
+.battery .icon { font-size: 26px; margin: -6px 0px; }
 
 @keyframes blink {
   to {
@@ -166,7 +149,6 @@ tooltip {
   color: #ffffff;
 }
 
-// Left island buttons: plain glyphs that light up on a soft chip when hovered
 .island-button {
   background-image: none;
   border: none;
@@ -182,10 +164,11 @@ tooltip {
 
   &:hover { color: #ffffff; background-color: #1a1a1a; }
 
+  &.power { font-size: 18px; color: #ffffff; }
 }
 
 .island.left { padding: 0px 4px; }
-.island.left .load { margin-right: 4px; } // stats revealed on hover
+.island.left .load { margin-right: 4px; }
 
 .island-divider {
   min-width: 1px;
@@ -193,11 +176,8 @@ tooltip {
   background-color: #262626;
 }
 
-.network .icon { font-size: 15px; }
 
 // ── Panels ──────────────────────────────────────────────────────────────────
-// Same black card as the islands, a little roomier; white is "current/on",
-// grays are everything else.
 
 $dim: #6b6b6b;
 $soft: #cfcfcf;
@@ -206,7 +186,7 @@ $hover: #161616;
 
 .panel {
   background-color: $background;
-  border: 1px solid #262626; // the islands' hairline
+  border: 1px solid #262626;
   border-radius: 12px;
   padding: 12px 12px 8px 12px;
   min-width: 300px;
@@ -253,7 +233,7 @@ $hover: #161616;
   font-size: 15px;
 }
 
-// "⠋ Scanning…" beside the Networks heading while a scan runs
+// "⠋ Scanning…" beside the Networks heading
 @keyframes pulse {
   from { color: #ffffff; }
   to { color: #6b6b6b; }
@@ -274,47 +254,71 @@ $hover: #161616;
   color: $dim;
 }
 
-// ── Sliders ─────────────────────────────────────────────────────────────────
+// ── Sound panel ─────────────────────────────────────────────────────────────
 
-.volume-row {
-  padding: 2px 0px;
+.vol {
+  padding: 6px 2px;
 
-  .mute {
+  .vol-icon {
+    min-width: 36px;
+    min-height: 36px;
+    margin-right: 12px;
+    border-radius: 18px;
+    background-color: #161616;
+    color: #ffffff;
     font-size: 17px;
-    min-width: 28px;
-    padding: 2px 0px;
-    border-radius: 8px;
 
-    &:hover { background-color: $hover; color: #ffffff; }
+    &:hover { background-color: #232323; }
   }
 
-  .percent {
-    min-width: 40px;
-    font-size: 11px;
-    font-weight: 700;
-  }
+  .vol-name { font-size: 12px; font-weight: 700; color: #ffffff; }
+  .vol-level { font-size: 11px; font-weight: 700; color: $dim; margin-left: 8px; }
+
+  .slider { margin: 7px 0px 0px 0px; }
 
   &.muted {
-    .mute, .percent { color: $dim; }
-    .slider highlight { background-color: $dim; }
+    .vol-icon { background-color: transparent; color: $dim; box-shadow: inset 0 0 0 1px #262626; }
+    .vol-name { color: $dim; }
+    .slider highlight { background-color: #3a3a3a; }
+  }
+
+  &.small {
+    padding: 4px 2px;
+
+    .vol-icon { min-width: 28px; min-height: 28px; border-radius: 14px; font-size: 13px; margin-right: 10px; }
+    .vol-name { font-weight: 400; color: $soft; font-size: 11px; }
   }
 }
 
+.panel.sound {
+  min-width: 320px;
+
+  .devices { margin: 2px 0px 0px 40px; } // under the name, not the button
+  .section { margin: 0px 0px 2px 2px; }
+}
+
+.divider {
+  min-height: 1px;
+  margin: 8px 0px;
+  background-color: #1c1c1c;
+}
+
 .slider {
-  margin: 0px 8px;
+  padding: 0px; // GTK keeps 12px around a scale for its knob; there's none
 
   trough {
-    min-height: 4px;
-    border-radius: 4px;
-    background-color: $line;
+    margin: 0px;
+    min-height: 6px;
+    border-radius: 3px;
+    background-color: #222222;
   }
 
   highlight {
-    border-radius: 4px;
+    border-radius: 3px;
     background-color: #ffffff;
   }
 
-  // no knob, like the indicator: the bar itself is the control
+  // no knob: the bar itself is the control
   slider {
     min-width: 0px;
     min-height: 0px;
@@ -344,23 +348,9 @@ $hover: #161616;
   .saved { font-size: 10px; color: $dim; }
 }
 
-.devices {
-  margin-left: 22px; // line up under the slider, not the icon
-}
-
-.app {
-  margin-top: 2px;
-
-  .app-name {
-    margin: 4px 0px 0px 2px;
-    font-size: 11px;
-    color: $dim;
-  }
-}
 
 // ── Wi-Fi ───────────────────────────────────────────────────────────────────
 
-// on/off switch: a pill with a knob that moves right when on
 .panel .switch {
   min-width: 34px;
   min-height: 18px;
@@ -391,6 +381,9 @@ $hover: #161616;
   .current-icon { font-size: 22px; color: #ffffff; margin-right: 10px; }
   .current-name { font-weight: 700; color: #ffffff; }
   .current-sub { font-size: 11px; color: $dim; }
+
+  // Tailscale while it's off
+  &.off .current-icon, &.off .current-name { color: $dim; }
 }
 
 .panel .pill {
@@ -446,7 +439,6 @@ $hover: #161616;
   }
 }
 
-// "Known networks" header: a section label you can click, with a chevron
 .panel .expander {
   margin-top: 4px;
   padding-right: 8px;
@@ -458,7 +450,6 @@ $hover: #161616;
   &:hover .section, &:hover .chevron { color: #ffffff; }
 }
 
-// saved networks in range read a step brighter than the far-away ones
 .panel .row.near { color: $soft; }
 
 .empty {
@@ -479,7 +470,6 @@ $hover: #161616;
 
 // ── Session panel ───────────────────────────────────────────────────────────
 
-// just the four actions, no header
 .panel.power {
   min-width: 190px;
   padding: 6px;
@@ -501,58 +491,156 @@ $hover: #161616;
 .dialog {
   background-color: $background;
   border: 1px solid #262626;
-  border-radius: 16px;
-  padding: 22px 22px 18px 22px;
-  min-width: 280px;
-  color: $soft;
+  border-radius: 12px;
+  padding: 16px 12px 10px 18px;
+  min-width: 240px;
   font-family: "CaskaydiaCove Nerd Font Mono";
 
-  .dialog-icon {
-    font-size: 26px;
+  .dialog-title {
+    font-size: 14px;
+    font-weight: 700;
     color: #ffffff;
-    min-width: 52px;
-    min-height: 52px;
-    border-radius: 52px;
-    background-color: #161616;
-    margin-bottom: 14px;
+    margin-bottom: 18px;
   }
-
-  .dialog-title { font-size: 16px; font-weight: 700; color: #ffffff; }
-  .dialog-text { font-size: 12px; color: $dim; margin: 6px 0px 18px 0px; }
-
-  // shutting down gets the red treatment
-  &.poweroff .dialog-icon { color: #f53c3c; background-color: #1a0a0a; }
 }
 
 .dialog-button {
   background-image: none;
+  background-color: transparent;
+  border: none;
   box-shadow: none;
   outline: none;
   min-height: 0px;
-  padding: 8px 0px;
-  border-radius: 10px;
+  padding: 5px 10px;
+  border-radius: 8px;
   font-family: "CaskaydiaCove Nerd Font Mono";
   font-size: 12px;
   font-weight: 700;
 
-  &.cancel {
-    border: 1px solid #333333;
-    background-color: transparent;
-    color: $soft;
-    &:hover { background-color: $hover; color: #ffffff; }
-  }
+  &:hover { background-color: $hover; }
 
-  &.confirm {
-    border: 1px solid #ffffff;
-    background-color: #ffffff;
-    color: $background;
-    &:hover { background-color: #dcdcdc; border-color: #dcdcdc; }
+  &.cancel { color: $dim; &:hover { color: $soft; } }
+  &.confirm { color: #ffffff; }
+}
+
+.dialog.poweroff .dialog-button.confirm { color: #f53c3c; }
+
+// ── Keyboard menus (power, display) ─────────────────────────────────────────
+
+.menu {
+  background-color: $background;
+  border: 1px solid #262626;
+  border-radius: 12px;
+  padding: 14px;
+  color: $soft;
+  font-family: "CaskaydiaCove Nerd Font Mono";
+
+  button {
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    min-height: 0px;
+    min-width: 0px;
   }
 }
 
-.dialog.poweroff .dialog-button.confirm {
-  border-color: #f53c3c;
-  background-color: #f53c3c;
-  color: #ffffff;
-  &:hover { background-color: #d93030; border-color: #d93030; }
+.power-menu {
+  .tile {
+    min-width: 58px;
+    min-height: 58px;
+    padding: 0px;
+    border-radius: 10px;
+    font-size: 22px;
+    color: $dim;
+
+    &:hover { color: $soft; background-color: $hover; }
+    &.selected { color: #ffffff; background-color: #1c1c1c; }
+    &.poweroff.selected { color: #f53c3c; }
+  }
+
+  .menu-caption {
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+  }
 }
+
+.display-menu {
+  min-width: 360px;
+  padding: 16px;
+
+  .menu-head { margin-bottom: 12px; }
+  .menu-title { font-size: 14px; font-weight: 700; color: #ffffff; }
+  .menu-sub { font-size: 11px; color: $dim; }
+
+  // fixed height, so the card keeps its size outside extend
+  .preview {
+    min-height: 168px;
+    padding: 10px 0px;
+    margin-bottom: 12px;
+    border: 1px solid #1a1a1a;
+    border-radius: 10px;
+    background-color: #070707;
+  }
+
+  .cell { min-width: 64px; min-height: 40px; margin: 3px; }
+
+  .slot {
+    min-width: 64px;
+    min-height: 40px;
+    border: 1px dashed #2a2a2a;
+    border-radius: 6px;
+    color: #ffffff;
+    font-size: 20px;
+
+    &:hover { border-color: #4a4a4a; }
+    &.chosen { border: 1px solid #8a8a8a; background-color: #141414; }
+  }
+
+  // the Mono font squeezes icons into one cell, so size them up
+  .screen {
+    border: 1px solid #8a8a8a;
+    border-radius: 6px;
+    background-color: #141414;
+    color: #ffffff;
+
+    &.laptop { min-width: 52px; min-height: 32px; font-size: 18px; }
+    &.external, &.mirror { min-width: 64px; min-height: 40px; font-size: 20px; }
+  }
+
+  // .focused = the row the arrow keys work on
+  .segs {
+    padding: 3px;
+    margin-bottom: 8px;
+    border: 1px solid #1a1a1a;
+    border-radius: 10px;
+    background-color: #0a0a0a;
+
+    &.focused { border-color: #4a4a4a; }
+  }
+
+  .seg {
+    padding: 7px 0px 6px 0px;
+    border-radius: 7px;
+    color: $dim;
+
+    &:hover { color: $soft; background-color: $hover; }
+    &.selected { color: #ffffff; background-color: #222222; }
+    &.off, &.off.selected { color: #2a2a2a; background-color: transparent; }
+
+    .seg-icon { font-size: 24px; margin-bottom: 2px; }
+    .seg-text { font-size: 11px; font-weight: 700; }
+  }
+
+  .segs.thin .seg { padding: 5px 0px; }
+
+  .menu-footer { margin-top: 6px; }
+  .menu-hint { font-size: 10px; color: #4a4a4a; }
+}
+
+// ── Bar (SUPER+B) ───────────────────────────────────────────────────────────
+
+.bar-strip { background-color: $background; }
+

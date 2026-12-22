@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# Session actions from the left island's panel. Lock happens at once; the rest
-# go through a confirm dialog.
-#   power.sh ask lock|logout|reboot|poweroff   open the dialog for that action
-#                                              (lock: just lock)
+# Session actions; everything but lock goes through a confirm dialog.
+#   power.sh ask lock|logout|reboot|poweroff   open the dialog (lock: just lock)
 #   power.sh run lock|logout|reboot|poweroff   the dialog's confirm button
 #   power.sh cancel                            close the dialog
-# The dialog sits over a dimmed full-screen backdrop; clicking the backdrop
-# cancels too.
 
-# eww kills a click's command after 200ms (the widget's :timeout), and every
-# eww call here takes ~35ms, so this could die halfway (it used to, before even
-# reaching hyprlock). Re-run detached; EWW_DETACHED keeps nested calls in order.
+# eww kills click commands after 200ms, so re-run detached.
+# EWW_DETACHED keeps nested calls in order.
 [[ -n $EWW_DETACHED ]] || EWW_DETACHED=1 exec setsid -f "$0" "$@"
 
 valid() { [[ $1 =~ ^(lock|logout|reboot|poweroff)$ ]]; }
@@ -26,10 +21,13 @@ close_dialog() {
 case $1 in
     ask)
         valid "$2" || exit 1
-        [[ $2 == lock ]] && exec "$0" run lock # nothing to lose, no need to ask
+        [[ $2 == lock ]] && exec "$0" run lock
         "$(dirname "$0")/panel.sh" close
         eww update power_ask="$2"
-        open dialog_backdrop || eww open dialog_backdrop
+        # the bar strip pushes it 38px down
+        if ! open dialog_backdrop; then
+            if open bar_strip; then eww open dialog_backdrop --pos 0x-38; else eww open dialog_backdrop; fi
+        fi
         open power_dialog || eww open power_dialog
         ;;
     run)
@@ -38,7 +36,7 @@ case $1 in
         close_dialog
         eww update power_ask=
         case $2 in
-            # let the panel / dialog fade first, so it isn't on the lock screen's snapshot
+            # let the panel fade first so it isn't in the lock screen's snapshot
             lock) sleep 0.3 && { pidof hyprlock >/dev/null || exec hyprlock >/dev/null 2>&1; } ;;
             logout) hyprctl dispatch 'hl.dsp.exit()' ;;
             reboot) systemctl reboot ;;

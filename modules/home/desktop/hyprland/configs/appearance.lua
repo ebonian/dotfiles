@@ -8,13 +8,17 @@ hl.config({
         gaps_in = 0,
         gaps_out = 0,
 
-        -- No window borders, active or inactive (this also covers grouped windows)
+        -- floating windows get theirs from a rule (rules.lua)
         border_size = 0,
 
-        -- Set to true to enable resizing windows by clicking and dragging on borders and gaps
+        -- the eww islands' gray
+        col = {
+            active_border = "rgb(262626)",
+            inactive_border = "rgb(262626)",
+        },
+
         resize_on_border = false,
 
-        -- See https://wiki.hypr.land/configuring/extra/tearing/ before you turn this on
         allow_tearing = false,
 
         layout = "scrolling",
@@ -23,11 +27,10 @@ hl.config({
     decoration = {
         rounding = 0,
 
-        -- Change transparency of focused and unfocused windows
         active_opacity = 1.0,
         inactive_opacity = 1.0,
 
-        -- Off on purpose: blur and shadows are the main GPU/battery cost
+        -- off: blur and shadows are the main GPU/battery cost
         blur = { enabled = false },
         shadow = { enabled = false },
     },
@@ -36,28 +39,19 @@ hl.config({
         enabled = true,
     },
 
-    -- https://wiki.hypr.land/configuring/layouts/dwindle-layout/
-    -- (dwindle:pseudotile was removed in 0.55; SUPER+P pseudo still works)
     dwindle = {
         preserve_split = true,
     },
 
-    -- https://wiki.hypr.land/configuring/layouts/master-layout/
     master = {
         new_status = "master",
     },
 
-    -- https://wiki.hypr.land/configuring/layouts/scrolling-layout/
     scrolling = {
         column_width = 0.85,
         fullscreen_on_one_column = true,
-        -- Only keyboard / click focus scrolls the view (default 0.4: any
-        -- "soft" focus of a column at least 40% on screen did too). Switching
-        -- to a workspace focuses its last window softly; when that one hung
-        -- partly off screen, the columns scrolled during the workspace slide,
-        -- and a column still on its way in was skipped until it landed (blank,
-        -- then popping in as the slide ended). Now a workspace comes back
-        -- exactly as you left it.
+        -- only hard focus scrolls; the soft focus on workspace switch scrolled
+        -- columns mid-slide
         follow_min_visible = 1.0,
     },
 
@@ -90,21 +84,27 @@ hl.config({
     },
 })
 
--- https://wiki.hypr.land/configuring/core/animations/
--- One motion for everything. Every animation (window open/close/move, fades,
--- workspaces, layers, ...) inherits `global`, so nothing else overrides speed
--- or curve: SUPER+H/L scrolling (window moves), workspace switches and the
--- rest all feel the same. Change it here. speed is in 100 ms units.
--- Global (not local) so host.lua can reuse it for its workspace slide tweak.
+-- speed is in 100 ms units. Global so host.lua can reuse it.
 MOTION = { speed = 8, bezier = "default" }
 
 hl.animation({ leaf = "global", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier })
+
+-- stays opaque until the end (with fade off a closing window vanishes before its slide ends)
+hl.curve("opaqueToEnd", { type = "bezier", points = { { 1, 0 }, { 1, 0 } } })
+-- top bar slide (scripts/bar.sh); "default" jumps 40% in its first frame
+hl.curve("barGlide", { type = "bezier", points = { { 0.33, 1 }, { 0.68, 1 } } })
+BAR_MOTION = { speed = 5, bezier = "barGlide" }
+-- same curve, own name: bar-slide-pin.patch recognises the bar by "barGlide"
+hl.curve("windowGlide", { type = "bezier", points = { { 0.33, 1 }, { 0.68, 1 } } })
+WINDOW_MOTION = { speed = 5, bezier = "windowGlide" }
+hl.animation({ leaf = "windowsMove", enabled = true, speed = WINDOW_MOTION.speed, bezier = WINDOW_MOTION.bezier })
 hl.animation({ leaf = "workspaces", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slide" })
--- Scratchpad (special workspace): rises in from the bottom and drops back
--- out through the bottom. Same motion as everything else. ("slidevert X" =
--- arrive from / leave toward X's opposite side, hence "top" on the way out.)
--- Stock Hyprland always fades the scratchpad too; our patch
--- (modules/nixos/desktop/hyprland-patches/special-workspace-no-fade.patch)
--- keeps it opaque for plain slide styles.
+hl.animation({ leaf = "fadeIn", enabled = false })
+-- drawn under the windows making room (window-slide-behind.patch)
+hl.animation({ leaf = "windowsIn", enabled = true, speed = WINDOW_MOTION.speed, bezier = WINDOW_MOTION.bezier, style = "popin 100%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = WINDOW_MOTION.speed, bezier = WINDOW_MOTION.bezier, style = "popin 100%" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = WINDOW_MOTION.speed, bezier = "opaqueToEnd" })
+-- scratchpad in and out through the bottom ("slidevert top" leaves toward the bottom);
+-- special-workspace-no-fade.patch keeps it opaque
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slidevert bottom" })
 hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slidevert top" })

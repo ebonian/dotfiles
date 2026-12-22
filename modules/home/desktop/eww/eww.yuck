@@ -1,67 +1,37 @@
-(defwidget corners []
-  (box
-    :class "corners-box"
-    (box
-      :class "corners-left"
-      :hexpand false
-      :halign "start")
-    (box
-      :class "corners-right"
-      :hexpand false
-      :halign "end")))
+;; ── Screen corners ──────────────────────────────────────────────────────────
+;; One small window per corner: a full-width one would eat clicks along the top.
+;; The top two also hold the hot corners (scripts/peek.sh).
+(defwidget screen-corner [pos ?peek]
+  (overlay
+    (box :class "screen-corner ${pos}" :hexpand true :vexpand true)
+    (eventbox
+      :visible {peek != ""}
+      :halign {pos == "tr" ? "end" : "start"}
+      :valign "start"
+      :onhover "scripts/peek.sh ${peek}"
+      (box :class "hot-corner"))))
 
-(defwidget corners-alt []
-  (box
-    :class "corners-box-alt"
-    (box
-      :class "corners-left-alt"
-      :hexpand false
-      :halign "start")
-    (box
-      :class "corners-right-alt"
-      :hexpand false
-      :halign "end")))
+(defwindow corner_tl
+  :monitor "0" :stacking "fg" :exclusive false :focusable false :namespace "corners-top"
+  :geometry (geometry :width "16px" :height "16px" :anchor "top left")
+  (screen-corner :pos "tl" :peek "left"))
 
-(defwindow corners
-  :name "eww-corners"
-  :stacking "bg"
-  :monitor "0"
-  :exclusive false
-  :wm-ignore true
-  :focusable false
-  :namespace "corners"
-  :geometry (geometry
-    :x "0px"
-    :y "0px"
-    :width "100%"
-    :height "0%"
-    :anchor "top center")
-  (corners))
+(defwindow corner_tr
+  :monitor "0" :stacking "fg" :exclusive false :focusable false :namespace "corners-top"
+  :geometry (geometry :width "16px" :height "16px" :anchor "top right")
+  (screen-corner :pos "tr" :peek "right"))
 
-(defwindow corners_alt
-  :name "eww-corners-alt"
-  :stacking "bg"
-  :monitor "0"
-  :exclusive false
-  :wm-ignore true
-  :focusable false
-  :namespace "corners"
-  :geometry (geometry
-    :x "0px"
-    :y "0px"
-    :width "100%"
-    :height "0%"
-    :anchor "bottom center")
-  (corners-alt))
+(defwindow corner_bl
+  :monitor "0" :stacking "fg" :exclusive false :focusable false :namespace "corners-bottom"
+  :geometry (geometry :width "16px" :height "16px" :anchor "bottom left")
+  (screen-corner :pos "bl"))
+
+(defwindow corner_br
+  :monitor "0" :stacking "fg" :exclusive false :focusable false :namespace "corners-bottom"
+  :geometry (geometry :width "16px" :height "16px" :anchor "bottom right")
+  (screen-corner :pos "br"))
 
 ;; ── Top islands ──────────────────────────────────────────────────────────────
-;; Two floating islands that replace Waybar: workspaces in the top centre, stats
-;; in the top right. They sit over windows without reserving space, and each is
-;; only as big as its content, so clicks next to them reach the window below.
-;; SUPER+B (hypr scripts/bar.sh) opens/closes them; Hyprland slides them in and
-;; out through the top edge (layer rule "islands" in hypr configs/rules.lua).
-;; Clicking the network or volume stat drops a panel down under the stats island
-;; (see "Panels" below).
 
 (deflisten workspaces :initial "[]" "scripts/workspaces.sh")
 (deflisten audio
@@ -71,10 +41,7 @@
 (defpoll battery :interval "5s" :initial "{\"capacity\":0,\"status\":\"Unknown\"}" "scripts/battery.sh")
 (defvar show_date false)
 
-;; While a volume / mic / brightness key is pressed this island turns into a
-;; level indicator (scripts/osd.sh); both halves slide, so it morphs smoothly.
-;; It stays while the pointer is on it (scripts/hover-wait.sh), and the bar
-;; can be dragged.
+;; set by scripts/osd.sh: the workspaces island turns into a level indicator
 (defvar osd "{\"kind\":\"\",\"level\":0,\"muted\":false}")
 
 (defwidget workspaces-island []
@@ -92,30 +59,29 @@
                         ? (osd.level < 34 ? "󰃞" : osd.level < 67 ? "󰃟" : "󰃠")
                       : osd.kind == "mic" ? (osd.muted ? "󰍭" : "󰍬")
                       : osd.muted ? "" : osd.level < 34 ? "" : osd.level < 67 ? "" : ""})
-        ;; draggable; osd.kind is one of our own three words, {} a number.
-        ;; :min stays fixed: changing it moves the value, eww takes that for a
-        ;; drag and runs onchange (that once set brightness to 1%). osd-set.sh
-        ;; keeps brightness at 1% or more instead.
+        ;; keep :min fixed: changing it moves the value, which eww takes for a drag
+        ;; and runs onchange. osd-set.sh keeps brightness >= 1% instead.
         (scale :class "osd-bar" :valign "center" :min 0 :max 101
                :value {osd.muted ? 0 : osd.level}
                :onchange "scripts/osd-set.sh ${osd.kind} {}")
         (label :class "osd-value" :xalign 1 :text {osd.muted ? "muted" : "${osd.level}%"})))))
 
-;; One stat: a Nerd Font icon, with its value beside it when there is one.
 (defwidget stat [icon ?value ?class ?tooltip]
   (box :class "stat ${class}" :space-evenly false :tooltip tooltip
     (label :class "icon" :text icon)
     (label :class "value" :visible {value != ""} :text value)))
 
-;; A load stat (CPU, memory, temperature) on the left island (shown on
-;; hover); red while it runs high.
 (defwidget load-stat [hot icon value class tooltip]
   (stat :class "${class} ${hot ? 'hot' : ''}" :icon icon :value value :tooltip tooltip))
 
-;; Right island, kept minimal: network and volume as icons only (details in
-;; their panels and tooltips), battery, clock.
 (defwidget stats-island []
   (box :class "island" :space-evenly false
+      (eventbox :onclick "scripts/panel.sh vpn" :cursor "pointer"
+        (stat :class "vpn ${vpn.on ? '' : 'offline'}"
+              :icon "󱗼"
+              :tooltip {!vpn.on ? "Tailscale off"
+                        : vpn.exit != "" ? "Tailscale · ${vpn.tailnet} · via ${vpn.exit}"
+                        : "Tailscale · ${vpn.tailnet}"}))
       (eventbox :onclick "scripts/panel.sh network" :cursor "pointer"
         (stat :class "network ${net.kind == 'none' ? 'offline' : ''}"
               :icon {net.kind == "ethernet" ? "󰈀"
@@ -128,28 +94,26 @@
                         : net.radio ? "Disconnected" : "Wi-Fi off"}))
       (eventbox :onclick "scripts/panel.sh sound" :cursor "pointer"
         (stat :class "volume ${audio.out.muted ? 'offline' : ''}"
-              :icon {audio.out.muted ? "" : audio.out.level < 34 ? "" : audio.out.level < 67 ? "" : ""}
+              :icon {audio.out.muted ? "󰖁" : audio.out.level < 34 ? "󰕿" : audio.out.level < 67 ? "󰖀" : "󰕾"}
               :tooltip "${audio.out.label} ${audio.out.level}%${audio.out.muted ? ' (muted)' : ''}"))
       (stat :class {battery.status == "Charging" ? "battery charging"
                     : battery.status == "Discharging" && battery.capacity <= 15 ? "battery critical"
                     : "battery"}
-            :icon {battery.status == "Charging" ? ""
-                   : battery.status == "Not charging" ? ""
-                   : battery.capacity < 20 ? "" : battery.capacity < 40 ? ""
-                   : battery.capacity < 60 ? "" : battery.capacity < 80 ? "" : ""}
-            :value "${battery.capacity}%"
+            ;; Font Awesome batteries: the only sideways ones in the font.
+            ;; Plug icon = plugged in but held at the charge limit.
+            :icon {battery.capacity < 10 ? "" : battery.capacity < 35 ? ""
+                   : battery.capacity < 60 ? "" : battery.capacity < 85 ? "" : ""}
+            :value {battery.status == "Charging" ? "󱐋${battery.capacity}%"
+                    : battery.status == "Not charging" ? "󰚥 ${battery.capacity}%"
+                    : "${battery.capacity}%"}
             :tooltip "Battery ${battery.capacity}% · ${battery.status}")
       (eventbox :onclick "${EWW_CMD} update show_date=${!show_date}" :cursor "pointer"
         (label :class "clock"
                :text {show_date ? formattime(EWW_TIME, "%a %d %b") : formattime(EWW_TIME, "%H:%M")}
                :tooltip {formattime(EWW_TIME, "%A %d %B %Y  %H:%M")}))))
 
-;; Left island: the power button (session menu). Hovering the island slides
-;; the system stats out beside it: load (CPU, memory, temperature), then power
-;; (dGPU, power profile, battery draw, fans) and free disk. A stat turns red
-;; when it needs attention; one this machine lacks stays hidden.
+;; Left island: session button; hovering slides out the system stats.
 (defvar left_hover false)
-;; scripts/sysinfo.sh, polled only while the island is hovered
 (defpoll sysinfo :interval "2s" :run-while left_hover
   :initial "{\"gpu\":\"\",\"gfx\":\"\",\"profile\":\"\",\"watts\":0,\"charging\":false,\"fan\":0,\"fans\":\"\"}"
   "scripts/sysinfo.sh")
@@ -173,7 +137,7 @@
                      :icon "" :value "${round(EWW_TEMPS.ACPITZ_TEMP1 ?: 0, 0)}°"
                      :tooltip "${round(EWW_TEMPS.ACPITZ_TEMP1 ?: 0, 0)}°C")
           (box :class "island-divider")
-          ;; NVIDIA GPU: red while awake on battery (it drains it)
+          ;; dGPU: red while awake on battery (it drains it)
           (box :visible {sysinfo.gpu != ""}
             (load-stat :class "dgpu" :hot {sysinfo.gpu == "active" && !sysinfo.charging}
                        :icon "󰢮"
@@ -185,7 +149,6 @@
                               : sysinfo.profile == "balanced" ? "󰾅" : "󰾆"}
                        :value ""
                        :tooltip "Power profile: ${sysinfo.profile}"))
-          ;; battery power: + while charging; red above 25 W drawn on battery
           (box :visible {sysinfo.watts > 0}
             (load-stat :class "power" :hot {!sysinfo.charging && sysinfo.watts >= 25}
                        :icon "󱐋"
@@ -197,7 +160,7 @@
                        :icon "󰈐"
                        :value {sysinfo.fan == 0 ? "off" : sysinfo.fan >= 1000 ? "${round(sysinfo.fan / 1000, 1)}k" : "${sysinfo.fan}"}
                        :tooltip "Fans ${sysinfo.fans} RPM"))
-          ;; free space on /: red under 10%, a full root breaks nixos-rebuild
+          ;; a full root breaks nixos-rebuild
           (load-stat :class "disk" :hot {(EWW_DISK['/'].used_perc ?: 0) >= 90}
                      :icon "󰋊"
                      :value "${round((EWW_DISK['/'].free ?: 0) / 1073741824, 0)}G"
@@ -217,7 +180,7 @@
   :stacking "fg"
   :exclusive false
   :focusable false
-  :namespace "islands"
+  :namespace "indicator"
   :geometry (geometry :y "8px" :anchor "top center")
   (workspaces-island))
 
@@ -230,44 +193,41 @@
   :geometry (geometry :x "8px" :y "8px" :anchor "top right")
   (stats-island))
 
-;; Hot corners: a few transparent pixels in each top corner. While the islands
-;; are hidden, resting the pointer there slides in that corner's island, until
-;; the pointer has left corner and island (scripts/peek.sh). Same layer as the
-;; islands, so like them they stay under fullscreen windows.
-(defwindow peek_left
+;; SUPER+B: reserves 38px, pushing every other top-anchored layer down, so
+;; scripts open those with --pos to make up for it.
+(defwindow bar_strip
   :monitor "0"
-  :stacking "fg"
-  :exclusive false
+  :stacking "bottom"
+  :exclusive true
   :focusable false
-  :namespace "peek"
-  :geometry (geometry :width "3px" :height "3px" :anchor "top left")
-  (eventbox :onhover "scripts/peek.sh left" (box :hexpand true :vexpand true)))
+  :namespace "bar"
+  :geometry (geometry :width "100%" :height "38px" :anchor "top center")
+  (box :class "bar-strip" :hexpand true :vexpand true))
 
-(defwindow peek_right
+;; Black behind the windows while the bar moves, so no wallpaper shows through.
+;; 76px from 38px up covers the top 38px whether or not the strip is reserved.
+(defwindow bar_under
   :monitor "0"
-  :stacking "fg"
+  :stacking "bottom"
   :exclusive false
   :focusable false
-  :namespace "peek"
-  :geometry (geometry :width "3px" :height "3px" :anchor "top right")
-  (eventbox :onhover "scripts/peek.sh right" (box :hexpand true :vexpand true)))
+  :namespace "bar-under"
+  :geometry (geometry :y "-38px" :width "100%" :height "76px" :anchor "top center")
+  (box :class "bar-strip" :hexpand true :vexpand true))
+
 
 ;; ── Panels ───────────────────────────────────────────────────────────────────
-;; Dropdowns under the islands: sound (volume, devices, per-app mixer) and
-;; Wi-Fi (on/off, networks, joining) on the right, session (lock, log out,
-;; restart, shut down) on the left. scripts/panel.sh opens one at a time over a
-;; transparent full-screen layer that closes it on any click outside. Everything
-;; a click sends to the shell is a pactl index or a list position, never a
-;; device name or SSID, since those come from outside.
+;; Clicks send the shell a pactl index or list position, never a device name
+;; or SSID, since those come from outside.
 
 (deflisten wifi :initial "[]" "scripts/network.sh list")
 (defvar net_busy "")   ; SSID being joined
 (defvar net_error "")  ; last join error
 (defvar net_pw_for "") ; SSID whose password field is open
 (deflisten known :initial "[]" "scripts/network.sh known")
-(defvar net_scanning false) ; a Wi-Fi scan is running (scripts/network.sh rescan)
+(defvar net_scanning false) ; a Wi-Fi scan is running
 (defpoll spin :interval "100ms" :run-while net_scanning :initial "⠋" "scripts/spin.sh")
-(defvar known_open false) ; "Known networks" expanded (collapsed each time the panel opens)
+(defvar known_open false) ; "Known networks" expanded
 
 (defwidget panel-header [title]
   (box :class "panel-header" :space-evenly false
@@ -277,14 +237,15 @@
 (defwidget section [title]
   (label :class "section" :halign "start" :text title))
 
-;; Mute toggle (the icon), slider, percentage.
-(defwidget volume-row [icon level muted onmute onchange]
-  (box :class "volume-row ${muted ? 'muted' : ''}" :space-evenly false
-    (button :class "mute" :onclick onmute :tooltip {muted ? "Unmute" : "Mute"} icon)
-    (scale :class "slider" :hexpand true :min 0 :max 101 :value level :onchange onchange)
-    (label :class "percent" :xalign 1 :text "${level}%")))
+(defwidget volume-card [icon name level muted onmute onchange small]
+  (box :class "vol ${muted ? 'muted' : ''} ${small ? 'small' : ''}" :space-evenly false
+    (button :class "vol-icon" :valign "center" :onclick onmute :tooltip {muted ? "Unmute" : "Mute"} icon)
+    (box :orientation "v" :space-evenly false :hexpand true :valign "center"
+      (box :space-evenly false
+        (label :class "vol-name" :halign "start" :hexpand true :limit-width 28 :text name)
+        (label :class "vol-level" :text {muted ? "Muted" : "${level}%"}))
+      (scale :class "slider" :hexpand true :min 0 :max 101 :value level :onchange onchange))))
 
-;; One choosable device; the current one is white with a check.
 (defwidget device-row [text tip active onclick]
   (button :class "row ${active ? 'active' : ''}" :onclick onclick :tooltip tip
     (box :space-evenly false
@@ -292,44 +253,42 @@
       (label :class "check" :text {active ? "󰄬" : ""}))))
 
 (defwidget sound-panel []
-  (box :class "panel" :orientation "v" :space-evenly false
+  (box :class "panel sound" :orientation "v" :space-evenly false
     (panel-header :title "Sound"
       (button :class "panel-action" :tooltip "Full mixer"
               :onclick "scripts/panel.sh close; pavucontrol >/dev/null 2>&1 &" "󰒓"))
 
-    (section :title "Output")
-    (volume-row :icon {audio.out.muted ? "" : "󰓃"}
-                :level {audio.out.level} :muted {audio.out.muted}
-                :onmute "pactl set-sink-mute @DEFAULT_SINK@ toggle"
-                :onchange "pactl set-sink-volume @DEFAULT_SINK@ {}%")
-    (box :class "devices" :orientation "v" :space-evenly false
+    (volume-card :small false :icon {audio.out.muted ? "󰖁" : "󰕾"} :name {audio.out.label}
+                 :level {audio.out.level} :muted {audio.out.muted}
+                 :onmute "pactl set-sink-mute @DEFAULT_SINK@ toggle"
+                 :onchange "pactl set-sink-volume @DEFAULT_SINK@ {}%")
+    (box :class "devices" :orientation "v" :space-evenly false :visible {arraylength(audio.outs) > 1}
       (for o in {audio.outs}
         (device-row :text {o.label} :tip {o.desc} :active {o.default}
                     :onclick "pactl set-default-sink ${o.id}")))
 
-    (section :title "Input")
-    (volume-row :icon {audio.in.muted ? "󰍭" : "󰍬"}
-                :level {audio.in.level} :muted {audio.in.muted}
-                :onmute "pactl set-source-mute @DEFAULT_SOURCE@ toggle"
-                :onchange "pactl set-source-volume @DEFAULT_SOURCE@ {}%")
-    (box :class "devices" :orientation "v" :space-evenly false
+    (box :class "divider")
+
+    (volume-card :small false :icon {audio.in.muted ? "󰍭" : "󰍬"} :name {audio.in.label}
+                 :level {audio.in.level} :muted {audio.in.muted}
+                 :onmute "pactl set-source-mute @DEFAULT_SOURCE@ toggle"
+                 :onchange "pactl set-source-volume @DEFAULT_SOURCE@ {}%")
+    (box :class "devices" :orientation "v" :space-evenly false :visible {arraylength(audio.ins) > 1}
       (for i in {audio.ins}
         (device-row :text {i.label} :tip {i.desc} :active {i.default}
                     :onclick "pactl set-default-source ${i.id}")))
 
     (box :orientation "v" :space-evenly false :visible {arraylength(audio.apps) > 0}
-      (section :title "Applications")
+      (box :class "divider")
+      (section :title "Apps")
       (for a in {audio.apps}
-        (box :class "app" :orientation "v" :space-evenly false
-          (label :class "app-name" :halign "start" :limit-width 38
-                 :text {a.media != "" && a.media != a.name ? "${a.name} · ${a.media}" : a.name})
-          (volume-row :icon {a.muted ? "󰝛" : "󰝚"}
-                      :level {a.level} :muted {a.muted}
-                      :onmute "pactl set-sink-input-mute ${a.id} toggle"
-                      :onchange "pactl set-sink-input-volume ${a.id} {}%"))))))
+        (volume-card :small true :icon {a.muted ? "󰝛" : "󰝚"}
+                     :name {a.media != "" && a.media != a.name ? "${a.name} · ${a.media}" : a.name}
+                     :level {a.level} :muted {a.muted}
+                     :onmute "pactl set-sink-input-mute ${a.id} toggle"
+                     :onchange "pactl set-sink-input-volume ${a.id} {}%")))))
 
-;; The password goes to the script through a quoted heredoc, so nothing typed
-;; here is ever parsed by the shell.
+;; quoted heredoc: nothing typed here is ever parsed by the shell
 (defwidget password-input []
   (input :class "password-input" :hexpand true :password true
          :onaccept "scripts/network.sh connect-pw <<'EWW_PASSWORD_END_7f3a'
@@ -339,7 +298,6 @@ EWW_PASSWORD_END_7f3a"))
 (defwidget network-panel []
   (box :class "panel" :orientation "v" :space-evenly false
     (panel-header :title "Wi-Fi"
-      ;; spins while a scan runs; clicking it then does nothing
       (button :class "panel-action ${net_scanning ? 'busy' : ''}" :visible {net.radio}
               :tooltip {net_scanning ? "Scanning…" : "Scan again"}
               :onclick "scripts/network.sh rescan" {net_scanning ? spin : "󰑐"})
@@ -368,7 +326,7 @@ EWW_PASSWORD_END_7f3a"))
       (box :class "password" :orientation "v" :space-evenly false
         (label :class "password-label" :halign "start" :limit-width 34 :text "Password for ${net_pw_for}")
         (box :space-evenly false
-          ;; rebuilt (so empty) every time the field opens
+          ;; literal: rebuilt (so empty) every time the field opens
           (literal :hexpand true :content {net_pw_for != "" ? "(password-input)" : "(box)"})
           (button :class "pill" :valign "center"
                   :onclick "${EWW_CMD} update net_pw_for= net_error=" "Cancel"))))
@@ -390,7 +348,6 @@ EWW_PASSWORD_END_7f3a"))
                 (label :class "saved" :text {n.saved && !n.active ? "saved" : ""})
                 (label :class "lock" :text {n.secure ? "󰌾" : ""})
                 (label :class "check" :text {n.active ? "󰄬" : ""})))))))
-    ;; Saved networks, in range or not, to force one up; collapsed by default.
     (box :orientation "v" :space-evenly false :visible {net.radio && arraylength(known) > 0}
       (button :class "expander" :onclick "${EWW_CMD} update known_open=${!known_open}"
         (box :space-evenly false
@@ -413,13 +370,63 @@ EWW_PASSWORD_END_7f3a"))
     (button :class "footer" :onclick "scripts/panel.sh close; nm-connection-editor >/dev/null 2>&1 &"
       "Network settings…")))
 
+(deflisten vpn
+  :initial "{\"state\":\"NoState\",\"on\":false,\"tailnet\":\"\",\"ip\":\"\",\"online\":0,\"devices\":0,\"exit\":\"\",\"exits\":[],\"accounts\":[]}"
+  "scripts/vpn.sh status")
+(defvar vpn_busy "")  ; what is being changed right now
+(defvar vpn_error "") ; last failure
+
+(defwidget vpn-panel []
+  (box :class "panel" :orientation "v" :space-evenly false
+    (panel-header :title "Tailscale"
+      (button :class "switch ${vpn.on ? 'on' : ''}"
+              :tooltip {vpn.on ? "Turn Tailscale off" : "Turn Tailscale on"}
+              :onclick "scripts/vpn.sh toggle"
+        (box :class "knob" :halign {vpn.on ? "end" : "start"} :valign "center")))
+
+    (box :class "current ${vpn.on ? '' : 'off'}" :space-evenly false
+      (label :class "current-icon" :text "󱗼")
+      (box :orientation "v" :space-evenly false :hexpand true :valign "center"
+        (label :class "current-name" :halign "start" :limit-width 28
+               :text {vpn.tailnet != "" ? vpn.tailnet : "Tailscale"})
+        (label :class "current-sub" :halign "start"
+               :text {vpn.on ? "${vpn.ip} · ${vpn.online} of ${vpn.devices} devices online"
+                      : vpn.state == "NeedsLogin" ? "Logged out · run tailscale login"
+                      : vpn.state == "Starting" ? "Connecting…"
+                      : "Off"})))
+
+    (revealer :reveal {vpn_busy != "" || vpn_error != ""} :transition "slidedown" :duration "150ms"
+      (label :class "status ${vpn_error != '' ? 'error' : ''}" :halign "start" :wrap true
+             :text {vpn_busy != "" ? vpn_busy : vpn_error}))
+
+    ;; revealers, not :visible: a :visible toggle leaves the layer window at its
+    ;; old height and the rows pile on top of each other
+    (revealer :reveal {arraylength(vpn.accounts) > 1} :transition "slidedown" :duration "150ms"
+      (box :orientation "v" :space-evenly false
+        (section :title "Accounts")
+        (for a in {vpn.accounts}
+          (device-row :text {a.tailnet} :tip {a.account} :active {a.current}
+                      :onclick "scripts/vpn.sh switch ${a.i}"))))
+
+    (revealer :reveal {vpn.on && arraylength(vpn.exits) > 0} :transition "slidedown" :duration "150ms"
+      (box :orientation "v" :space-evenly false
+        (section :title "Exit node")
+        (device-row :text "Direct" :tip "Don't route through an exit node"
+                    :active {vpn.exit == ""} :onclick "scripts/vpn.sh exit-off")
+        (for e in {vpn.exits}
+          (device-row :text {e.online ? e.name : "${e.name} · offline"} :tip "Route all traffic through ${e.name}"
+                      :active {e.active} :onclick "scripts/vpn.sh exit ${e.i}"))))
+
+    (button :class "footer" :onclick "scripts/panel.sh close; xdg-open https://login.tailscale.com/admin/machines >/dev/null 2>&1 &"
+      "Tailscale admin…")))
+
 (defwindow panel_closer
   :monitor "0"
   :stacking "fg"
   :exclusive false
   :focusable false
   :namespace "panel-closer"
-  :geometry (geometry :width "100%" :height "100%" :anchor "center")
+  :geometry (geometry :width "100%" :height "100%" :anchor "top center")
   (eventbox :onclick "scripts/panel.sh close" :onrightclick "scripts/panel.sh close"
     (box :hexpand true :vexpand true)))
 
@@ -432,7 +439,7 @@ EWW_PASSWORD_END_7f3a"))
   :geometry (geometry :x "8px" :y "46px" :anchor "top right")
   (sound-panel))
 
-;; "ondemand": takes the keyboard when clicked, for the password field.
+;; "ondemand" so the password field can take the keyboard
 (defwindow panel_network
   :monitor "0"
   :stacking "fg"
@@ -442,9 +449,16 @@ EWW_PASSWORD_END_7f3a"))
   :geometry (geometry :x "8px" :y "46px" :anchor "top right")
   (network-panel))
 
+(defwindow panel_vpn
+  :monitor "0"
+  :stacking "fg"
+  :exclusive false
+  :focusable false
+  :namespace "panel"
+  :geometry (geometry :x "8px" :y "46px" :anchor "top right")
+  (vpn-panel))
+
 ;; ── Session panel (left) ───────────────────────────────────────────────────
-;; Lock locks at once; the others ask first, in a dialog in the middle of the
-;; screen (scripts/power.sh).
 
 (defvar power_ask "") ; action the dialog is asking about
 
@@ -473,32 +487,23 @@ EWW_PASSWORD_END_7f3a"))
 
 (defwidget power-dialog []
   (box :class "dialog ${power_ask}" :orientation "v" :space-evenly false
-    (label :class "dialog-icon" :halign "center"
-           :text {power_ask == "lock" ? "󰌾" : power_ask == "logout" ? "󰍃"
-                  : power_ask == "reboot" ? "󰜉" : "󰐥"})
-    (label :class "dialog-title" :halign "center"
-           :text {power_ask == "lock" ? "Lock the screen?" : power_ask == "logout" ? "Log out?"
+    (label :class "dialog-title" :halign "start"
+           :text {power_ask == "logout" ? "Log out?"
                   : power_ask == "reboot" ? "Restart?" : "Shut down?"})
-    (label :class "dialog-text" :halign "center"
-           :text {power_ask == "lock" ? "Your apps stay open."
-                  : power_ask == "logout" ? "Open apps will be closed."
-                  : "Open apps will be closed, unsaved work is lost."})
-    (box :class "dialog-buttons" :space-evenly true :spacing 8
+    (box :class "dialog-buttons" :halign "end" :space-evenly false :spacing 4
       (button :class "dialog-button cancel" :onclick "scripts/power.sh cancel" "Cancel")
       (button :class "dialog-button confirm" :onclick "scripts/power.sh run ${power_ask}"
-        {power_ask == "lock" ? "Lock" : power_ask == "logout" ? "Log out"
+        {power_ask == "logout" ? "Log out"
          : power_ask == "reboot" ? "Restart" : "Shut down"}))))
 
-;; Dimmed screen behind the dialog; a click on it cancels. Overlay layer, so the
-;; dialog also covers fullscreen windows.
 (defwindow dialog_backdrop
   :monitor "0"
   :stacking "overlay"
   :exclusive false
   :focusable false
   :namespace "dialog-backdrop"
-  :geometry (geometry :width "100%" :height "100%" :anchor "center")
-  (eventbox :onclick "scripts/power.sh cancel"
+  :geometry (geometry :width "100%" :height "100%" :anchor "top center")
+  (eventbox :onclick "scripts/menu.sh close"
     (box :class "backdrop" :hexpand true :vexpand true)))
 
 (defwindow power_dialog
@@ -509,3 +514,101 @@ EWW_PASSWORD_END_7f3a"))
   :namespace "dialog"
   :geometry (geometry :anchor "center")
   (power-dialog))
+
+;; ── Keyboard menus ─────────────────────────────────────────────────────────
+
+(defvar menu_power 0) ; selected tile: lock, log out, restart, shut down
+(defvar menu_disp "{\"row\":0,\"mode\":\"laptop\",\"side\":\"right\",\"ext\":\"\",\"label\":\"\"}")
+
+(defwidget power-tile [i action icon]
+  (button :class "tile ${action} ${menu_power == i ? 'selected' : ''}"
+          :onclick "scripts/menu.sh pick ${i}"
+    (label :text icon)))
+
+(defwidget power-menu []
+  (box :class "menu power-menu" :orientation "v" :space-evenly false
+    (box :class "tiles" :halign "center" :space-evenly false :spacing 6
+      (power-tile :i 0 :action "lock" :icon "󰌾")
+      (power-tile :i 1 :action "logout" :icon "󰍃")
+      (power-tile :i 2 :action "reboot" :icon "󰜉")
+      (power-tile :i 3 :action "poweroff" :icon "󰐥"))
+    (label :class "menu-caption" :halign "center"
+           :text {menu_power == 0 ? "Lock" : menu_power == 1 ? "Log out"
+                  : menu_power == 2 ? "Restart" : "Shut down"})))
+
+(defwindow power_menu
+  :monitor "0"
+  :stacking "overlay"
+  :exclusive false
+  :focusable false
+  :namespace "dialog"
+  :geometry (geometry :anchor "center")
+  (power-menu))
+
+(defwidget display-slot [side]
+  (box :class "cell"
+    (button :class "slot ${menu_disp.side == side ? 'chosen' : ''}"
+            :visible {menu_disp.mode == "extend"}
+            :tooltip "External ${side == 'above' || side == 'below' ? side : 'to the ' + side}"
+            :onclick "scripts/menu.sh set side ${side}"
+      (label :text {menu_disp.side == side ? "󰍹" : ""}))))
+
+(defwidget display-preview []
+  (box :class "preview" :orientation "v" :space-evenly false :valign "start"
+    (box :space-evenly false :halign "center"
+      (box :class "cell") (display-slot :side "above") (box :class "cell"))
+    (box :space-evenly false :halign "center"
+      (display-slot :side "left")
+      (box :class "cell"
+        (box :class "screen ${menu_disp.mode == 'external' ? 'external' : menu_disp.mode == 'mirror' ? 'mirror' : 'laptop'}"
+             :halign "center" :valign "center"
+          (label :text {menu_disp.mode == "external" ? "󰍹" : menu_disp.mode == "mirror" ? "󰄘" : "󰌢"})))
+      (display-slot :side "right"))
+    (box :space-evenly false :halign "center"
+      (box :class "cell") (display-slot :side "below") (box :class "cell"))))
+
+(defwidget seg [text icon selected off onclick]
+  (button :class "seg ${selected ? 'selected' : ''} ${off ? 'off' : ''}" :onclick onclick
+    (box :orientation "v" :space-evenly false :halign "center"
+      (label :class "seg-icon" :visible {icon != ""} :text icon)
+      (label :class "seg-text" :text text))))
+
+(defwidget display-menu []
+  (box :class "menu display-menu" :orientation "v" :space-evenly false
+    (box :class "menu-head" :space-evenly false
+      (label :class "menu-title" :halign "start" :hexpand true :text "Display")
+      (label :class "menu-sub" :halign "end" :limit-width 26
+             :text {menu_disp.ext == "" ? "No external display" : menu_disp.label}))
+    (display-preview)
+    (box :class "segs ${menu_disp.row == 0 ? 'focused' : ''}" :space-evenly true
+      (seg :text "Laptop" :icon "󰌢" :selected {menu_disp.mode == "laptop"} :off false
+           :onclick "scripts/menu.sh set mode laptop")
+      (seg :text "Mirror" :icon "󰄘" :selected {menu_disp.mode == "mirror"} :off {menu_disp.ext == ""}
+           :onclick "scripts/menu.sh set mode mirror")
+      (seg :text "Extend" :icon "󰍺" :selected {menu_disp.mode == "extend"} :off {menu_disp.ext == ""}
+           :onclick "scripts/menu.sh set mode extend")
+      (seg :text "External" :icon "󰍹" :selected {menu_disp.mode == "external"} :off {menu_disp.ext == ""}
+           :onclick "scripts/menu.sh set mode external"))
+    (box :class "segs thin ${menu_disp.row == 1 ? 'focused' : ''}" :space-evenly true
+      (seg :text "Left" :icon "" :selected {menu_disp.side == "left"} :off {menu_disp.mode != "extend"}
+           :onclick "scripts/menu.sh set side left")
+      (seg :text "Above" :icon "" :selected {menu_disp.side == "above"} :off {menu_disp.mode != "extend"}
+           :onclick "scripts/menu.sh set side above")
+      (seg :text "Right" :icon "" :selected {menu_disp.side == "right"} :off {menu_disp.mode != "extend"}
+           :onclick "scripts/menu.sh set side right")
+      (seg :text "Below" :icon "" :selected {menu_disp.side == "below"} :off {menu_disp.mode != "extend"}
+           :onclick "scripts/menu.sh set side below"))
+    (box :class "menu-footer" :space-evenly false
+      (label :class "menu-hint" :halign "start" :hexpand true :text "←→ choose  ↑↓ row  ⏎ apply")
+      (box :class "dialog-buttons" :space-evenly false :spacing 4
+        (button :class "dialog-button cancel" :onclick "scripts/menu.sh close" "Cancel")
+        (button :class "dialog-button confirm" :onclick "scripts/menu.sh apply" "Apply")))))
+
+(defwindow display_menu
+  :monitor "0"
+  :stacking "overlay"
+  :exclusive false
+  :focusable false
+  :namespace "dialog"
+  :geometry (geometry :anchor "center")
+  (display-menu))

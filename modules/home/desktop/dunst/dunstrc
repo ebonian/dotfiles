@@ -2,7 +2,9 @@
 font = CaskaydiaCove Nerd Font 10
 origin = top-right
 offset = (10, 10)
-frame_color = "#000000"
+# the eww islands' hairline: 1px #262626
+frame_width = 1
+frame_color = "#262626"
 separator_color= frame
 highlight = "#ffffff"
 corner_radius = 10

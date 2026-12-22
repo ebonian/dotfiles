@@ -1,0 +1,50 @@
+--- a/src/output/Monitor.cpp
++++ b/src/output/Monitor.cpp
+@@ -1364,10 +1364,47 @@
+         const auto OLD_ID     = POLDWORKSPACE ? POLDWORKSPACE->numberedID() : std::nullopt;
+         const auto ANIMTOLEFT = NEW_ID && OLD_ID && (shouldWraparound(*NEW_ID, *OLD_ID) ^ (*NEW_ID > *OLD_ID));
+         const auto ANIMSTYLE  = pWorkspace->m_animationStyle;
++        const auto OLDCUR     = POLDWORKSPACE ? POLDWORKSPACE->m_renderOffset->value() : Vector2D{};
+         if (POLDWORKSPACE)
+             Animation::Workspace::startAnimation(POLDWORKSPACE, Animation::Workspace::ANIMATION_TYPE_OUT, ANIMTOLEFT, false, ANIMSTYLE);
+         Animation::Workspace::startAnimation(pWorkspace, Animation::Workspace::ANIMATION_TYPE_IN, ANIMTOLEFT, false, ANIMSTYLE);
+ 
++        // dotfiles patch: the numbered workspaces of a monitor slide as one
++        // strip in number order, like a carousel. Each sits at (its number -
++        // C) screen widths, C being where the view is: a switch moves C from
++        // where it is now (mid-slide too) to the new number. So switching
++        // again before a slide has ended carries on from there, and going
++        // past several numbers passes through the ones between, side by side.
++        // Stock Hyprland slides just the two workspaces, each restarting from
++        // where it is, so a quick series of switches piled them on top of
++        // each other. Only for the horizontal slide styles (the new workspace
++        // starts off to one side), not across a wraparound.
++        const Vector2D INSTART = pWorkspace->m_renderOffset->value();
++        if (POLDWORKSPACE && NEW_ID && OLD_ID && INSTART.y == 0 && INSTART.x != 0 && !shouldWraparound(*NEW_ID, *OLD_ID)) {
++            const double X      = std::abs(INSTART.x); // one workspace's width, gap included
++            const double TARGET = sc<double>(*NEW_ID);
++            const double C      = sc<double>(*OLD_ID) - OLDCUR.x / X;
++            const double LO     = std::min(C, TARGET) - 1.0;
++            const double HI     = std::max(C, TARGET) + 1.0;
++
++            for (auto const& w : State::Workspace::state()->workspaces()) {
++                const auto WS = w.lock();
++                if (!WS || WS->m_monitor != m_self || WS->type() == Workspace::eWorkspaceType::SPECIAL)
++                    continue;
++
++                const auto ID = WS->numberedID();
++                if (!ID || sc<double>(*ID) < LO || sc<double>(*ID) > HI)
++                    continue;
++
++                // the ones in between: same animation setup as the two
++                if (WS != pWorkspace && WS != POLDWORKSPACE)
++                    Animation::Workspace::startAnimation(WS, Animation::Workspace::ANIMATION_TYPE_OUT, ANIMTOLEFT, false, ANIMSTYLE);
++
++                WS->m_renderOffset->setValueAndWarp(Vector2D{(sc<double>(*ID) - C) * X, 0.0});
++                *WS->m_renderOffset = Vector2D{(sc<double>(*ID) - TARGET) * X, 0.0};
++            }
++        }
++
+         // move pinned windows
+         for (auto const& w : Desktop::windowState()->windows()) {
+             if (w->m_workspace == POLDWORKSPACE && (w->m_state & WINDOW_STATE_PINNED))

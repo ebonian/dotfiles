@@ -14,3 +14,33 @@
      // render window decorations first, if not fullscreen full
      if (mode == RENDER_PASS_ALL || mode == RENDER_PASS_MAIN) {
  
+--- a/src/render/pass/SurfacePassElement.cpp
++++ b/src/render/pass/SurfacePassElement.cpp
+@@ -126,14 +126,25 @@
+     if (ALPHA < 1.F)
+         return {};
+ 
++    // dotfiles patch: a clipped surface only covers its clip box. Without
++    // this, a window clipped to its sliding workspace (see Renderer.cpp)
++    // still claims its whole box as opaque, so whatever lies under the part
++    // that was clipped away (the wallpaper) is culled and shows black.
++    // clipBox is monitor-local physical px; this region is logical px.
++    const auto clipped = [this](CRegion region) {
++        if (!m_data.clipBox.empty())
++            region.intersect(CBox{m_data.clipBox}.scale(1.0 / m_data.pMonitor->m_scale).expand(-1));
++        return region;
++    };
++
+     if (m_data.surface && m_data.surface->m_current.size == Vector2D{m_data.w, m_data.h}) {
+         CRegion    opaqueSurf = m_data.surface->m_current.opaque.copy().intersect(CBox{{}, {m_data.w, m_data.h}});
+         const auto texBox     = getTexBox();
+         opaqueSurf.scale(texBox.size() / Vector2D{m_data.w, m_data.h});
+-        return opaqueSurf.translate(m_data.pos + m_data.localPos - m_data.pMonitor->m_position).expand(-m_data.rounding);
++        return clipped(opaqueSurf.translate(m_data.pos + m_data.localPos - m_data.pMonitor->m_position).expand(-m_data.rounding));
+     }
+ 
+-    return m_data.texture && m_data.texture->m_opaque ? boundingBox(ctx)->expand(-m_data.rounding) : CRegion{};
++    return clipped(m_data.texture && m_data.texture->m_opaque ? boundingBox(ctx)->expand(-m_data.rounding) : CRegion{});
+ }
+ 
+ CRegion CSurfacePassElement::visibleRegion(Render::CRenderContext& ctx, bool& cancel) {

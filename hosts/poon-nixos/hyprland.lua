@@ -1,20 +1,13 @@
--- G14-only Hyprland settings. Linked to ~/.config/hypr/host.lua by
--- hosts/poon-nixos/home.nix and required last by the shared hyprland.lua,
--- so the panel rule below wins over nwg-displays' monitors.lua.
+-- G14-only settings; required last by the shared hyprland.lua so they win over monitors.lua.
 
 local scriptsDir = os.getenv("HOME") .. "/.config/hypr/scripts"
 
--- ASUS Slash LED bar off at login
 hl.on("hyprland.start", function()
     hl.exec_cmd("sudo asusctl slash light off")
 end)
 
--- Internal panel: 1.5x, 120 Hz on AC and 60 Hz on battery to save power.
---
--- BAT1's status is the only reliable AC signal on this machine: the ACPI AC
--- adapter misses USB-C PD charging (the same reason tlp-power-source-sync
--- exists in default.nix). Hyprland has no power event, so a timer polls the
--- sysfs file every 5 s. The panel only changes mode when the state flips.
+-- Panel: 120 Hz on AC, 60 Hz on battery. BAT1 is the only reliable AC signal (the ACPI adapter
+-- misses USB-C PD) and Hyprland has no power event, so a timer polls it.
 local function onBattery()
     local f = io.open("/sys/class/power_supply/BAT1/status", "r")
     if not f then
@@ -27,21 +20,19 @@ end
 
 local panelOnBattery = onBattery()
 
-local function applyPanel()
-    hl.monitor({
+-- Passed to configs/displays.lua, which places the panel; this only sets mode and scale.
+local function panelRule()
+    return {
         output = "eDP-1",
         mode = panelOnBattery and "2880x1800@60" or "2880x1800@120",
-        position = "auto",
         scale = 1.5,
-    })
+    }
 end
 
-applyPanel()
+DISPLAYS.panel = panelRule()
 
--- Started from events, not at load time: `Hyprland --verify-config` has no
--- event loop and segfaults on any hl.timer (0.57.2). It does fire
--- config.reloaded, but with no monitors, so that's the guard. The Lua state
--- is rebuilt on every reload, so the timer is started again after each one.
+-- Started from events, not at load: `Hyprland --verify-config` segfaults on hl.timer (0.57.2)
+-- and fires config.reloaded with no monitors. Lua state resets on reload, so restart it each time.
 local panelTimer = nil
 local function startPanelTimer()
     if panelTimer then
@@ -51,7 +42,8 @@ local function startPanelTimer()
         local now = onBattery()
         if now ~= panelOnBattery then
             panelOnBattery = now
-            applyPanel()
+            DISPLAYS.panel = panelRule()
+            DISPLAYS.apply()
         end
     end, { timeout = 5000, type = "repeat" })
 end
@@ -62,29 +54,19 @@ hl.on("config.reloaded", function()
     end
 end)
 
--- Variable refresh only for fullscreen video/games (3). The panel's adaptive
--- sync support is unconfirmed; set to 0 if fullscreen video flickers.
+-- VRR for fullscreen only; set to 0 if fullscreen video flickers.
 hl.config({
     misc = {
         vrr = 3,
     },
-    -- No automatic HDR when a window goes fullscreen (default 1). Brave tags
-    -- its content as HDR, so fullscreening it put the panel in HDR mode: the
-    -- backlight jumped to maximum and, with the panel in 8-bit, Hyprland warned
-    -- "wide color gamut is enabled but the display is not in 10-bit mode".
+    -- No auto HDR on fullscreen: Brave tags its content as HDR, which maxes the backlight.
     render = {
         cm_auto_hdr = 0,
     },
 })
 
--- Seamless horizontal workspace slide on this panel. Nothing reserves screen
--- space (the eww islands float), so windows span the full 1920 logical px
--- (2880 at scale 1.5) and a plain slide leaves no strip. At 1.5x, though, the
--- two workspaces' edges can round apart and flash a 1 px seam of wallpaper,
--- so overlap them by ~1.4 px: (1920 + gaps_workspaces 18) * 99% = 1918.62.
--- Both numbers must be whole; recompute if the scale changes.
--- (gaps_workspaces only affects this animation and workspace swipes, not
--- window layout.)
+-- Overlap workspaces so 1.5x rounding never shows a 1 px wallpaper seam:
+-- (1920 + gaps_workspaces 18) * 99% = 1918.62. Recompute if the scale changes.
 hl.config({
     general = {
         gaps_workspaces = 18,
@@ -92,8 +74,8 @@ hl.config({
 })
 hl.animation({ leaf = "workspaces", enabled = true, speed = MOTION.speed, bezier = MOTION.bezier, style = "slide 99%" })
 
--- Toggle battery charge limit (80% / 100%) via asusctl
+-- Toggle battery charge limit (80% / 100%)
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(scriptsDir .. "/battery-limit.sh"))
 
--- Toggle dGPU: Integrated (battery) <-> Hybrid (logout required to apply), via supergfxctl
+-- Toggle dGPU: Integrated <-> Hybrid (applies on logout)
 hl.bind("SUPER + SHIFT + G", hl.dsp.exec_cmd(scriptsDir .. "/gpu-mode.sh"))

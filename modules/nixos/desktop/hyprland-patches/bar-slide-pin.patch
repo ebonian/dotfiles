@@ -1,0 +1,178 @@
+--- a/src/render/ElementRenderer.cpp
++++ b/src/render/ElementRenderer.cpp
+@@ -88,7 +88,19 @@
+             }
+         }
+ 
+-        if (projSize != Vector2D{} && fixMisalignedFSV1) {
++        // dotfiles patch (bar-slide-pin): while the top bar slides, a tiled
++        // window that isn't a terminal is stretched over its moving box
++        // (SurfacePassElement.cpp): no cutting off or extending here.
++        bool barStretch = false;
++        if (main && pWindow && !pWindow->isFloating() && pWindow->sizeAnimation()->isBeingAnimated() &&
++            !(pWindow->m_ruleApplicator && pWindow->m_ruleApplicator->m_tagKeeper.isTagged("barpin", false))) {
++            const auto CFG = pWindow->sizeAnimation()->getConfig();
++            barStretch     = CFG && CFG->pValues && CFG->pValues->internalBezier == "barGlide";
++        }
++
++        if (barStretch) {
++            // keep the UV: the whole picture, stretched to the box
++        } else if (projSize != Vector2D{} && fixMisalignedFSV1) {
+             // instead of nearest_neighbor (we will repeat / skip)
+             // just cut off / expand surface
+             const Vector2D PIXELASUV   = Vector2D{1, 1} / pSurface->m_current.bufferSize;
+@@ -434,6 +446,9 @@
+ 
+ void IElementRenderer::preDrawSurface(CRenderContext& ctx, WP<CSurfacePassElement> element, const CRegion& damage) {
+     auto& m_renderData              = ctx.m_data;
++    // dotfiles patch: the texture box can set a clip (bar-slide pin in
++    // SurfacePassElement.cpp); work it out before the clip is read
++    element->getTexBox();
+     m_renderData.clipBox            = m_renderData.renderingTransformedSource ? CBox{} : element->m_data.clipBox;
+     m_renderData.useNearestNeighbor = element->m_data.useNearestNeighbor;
+     m_renderData.currentWindow      = element->m_data.pWindow;
+--- a/src/render/pass/SurfacePassElement.cpp
++++ b/src/render/pass/SurfacePassElement.cpp
+@@ -50,6 +50,40 @@
+                 windowBox.height = SIZE.y;
+             }
+         }
++
++        // dotfiles patch: while the top bar slides in or out (scripts/bar.sh
++        // runs window moves on the "barGlide" curve only then), a tiled
++        // window's picture is drawn so that nothing jumps while the app
++        // catches up with its new size:
++        // - tagged "barpin" (terminals, by a window rule): at its own size,
++        //   pinned to the window's bottom edge (which stays put) and cut off
++        //   at its moving top edge. A terminal keeps its text at the bottom:
++        //   when it shrinks it drops rows and scrolls up, which jumped
++        //   against the moving edge. Pinned, the text stays still and the
++        //   edge slides over it (Renderer.cpp lays a still frame over it).
++        // - anything else (a browser): stretched over the whole box (UV left
++        //   alone in ElementRenderer.cpp). Stock, it was drawn at its own size
++        //   from the top edge: the frame the app redrew 38px smaller showed
++        //   the wallpaper under it and its bottom jumped up, then crept back.
++        //   Stretched, top and bottom glide (the bar is 3% of the height).
++        if (PWINDOW && PSURFACE && !INTERACTIVERESIZEINPROGRESS && !PWINDOW->isFloating() && PWINDOW->sizeAnimation()->isBeingAnimated()) {
++            const auto CFG = PWINDOW->sizeAnimation()->getConfig();
++            if (CFG && CFG->pValues && CFG->pValues->internalBezier == "barGlide") {
++                const auto SIZE = PSURFACE->resource()->m_current.size;
++                const CBox BOX  = {sc<int>(outputX) + m_data.pos.x + m_data.localPos.x, sc<int>(outputY) + m_data.pos.y + m_data.localPos.y, m_data.w, m_data.h};
++
++                if (!PWINDOW->m_ruleApplicator || !PWINDOW->m_ruleApplicator->m_tagKeeper.isTagged("barpin", false))
++                    windowBox = BOX;
++                else if (SIZE.y > 0) {
++                    windowBox = {BOX.x, BOX.y + BOX.h - SIZE.y, BOX.w, SIZE.y};
++
++                    CBox clip = CBox{BOX}.scale(m_data.pMonitor->m_scale).round();
++                    if (!m_data.clipBox.empty())
++                        clip = clip.intersection(m_data.clipBox);
++                    m_data.clipBox = clip;
++                }
++            }
++        }
+     } else { //  here we clamp to 2, these might be some tiny specks
+ 
+         const auto SURFSIZE = m_data.surface->m_current.size;
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -626,6 +626,29 @@
+     return makeUnique<CScopeGuard>([&ctx, oldPass] { ctx.m_currentPass = oldPass; });
+ }
+ 
++// bar-slide-pin.patch: while the top bar slides (SUPER+B: the "barGlide"
++// curve on a tiled window's size), a terminal (window tag "barpin") is drawn
++// as it was when the slide began, still, the moving edge cutting into it. The
++// app redraws at its new size meanwhile, and ghostty's first frame at a new
++// size still has the old layout, which jumped by the bar's height for a frame.
++// The live window takes over when the slide ends.
++struct SBarFreeze {
++    PHLWINDOWREF     window;
++    PHLMONITORREF    monitor;
++    SP<IFramebuffer> fb;
++    CBox             box; // the window in the snapshot, monitor px
++};
++static std::vector<SBarFreeze> s_barFreezes;
++
++static bool barFreezeWanted(const PHLWINDOW& w) {
++    if (!w || !w->mapped() || w->isFloating() || !w->sizeAnimation()->isBeingAnimated())
++        return false;
++    if (!w->m_ruleApplicator || !w->m_ruleApplicator->m_tagKeeper.isTagged("barpin", false))
++        return false;
++    const auto CFG = w->sizeAnimation()->getConfig();
++    return CFG && CFG->pValues && CFG->pValues->internalBezier == "barGlide";
++}
++
+ static bool shouldRenderPopup(WP<Desktop::View::CPopup> popup, bool workspaceScene) {
+     if (!popup || !popup->mapped() || !popup->resource())
+         return false;
+@@ -811,6 +834,29 @@
+ 
+         renderdata.useNearestNeighbor = false;
+ 
++        // bar-slide-pin.patch: a frozen terminal over its live self (which
++        // still fills what the window grows into, where the snapshot has
++        // nothing)
++        if (!ctx.m_renderingSnapshot) {
++            for (auto const& f : s_barFreezes) {
++                if (f.window.lock() != pWindow || f.monitor.lock() != pMonitor || !f.fb || !f.fb->getTexture())
++                    continue;
++                CBox wb = {renderdata.pos.x - pMonitor->m_position.x, renderdata.pos.y - pMonitor->m_position.y, renderdata.w, renderdata.h};
++                wb.scale(pMonitor->m_scale).round();
++                const CBox CLIP = wb.intersection(f.box);
++                if (CLIP.empty())
++                    break;
++                CTexPassElement::SRenderData data;
++                data.tex     = f.fb->getTexture();
++                data.box     = {0, 0, pMonitor->m_transformedSize.x, pMonitor->m_transformedSize.y};
++                data.a       = fullAlpha;
++                data.damage  = CRegion{0, 0, pMonitor->m_transformedSize.x, pMonitor->m_transformedSize.y};
++                data.clipBox = CLIP;
++                addPassElement(ctx, makeUnique<CTexPassElement>(std::move(data)));
++                break;
++            }
++        }
++
+         if (renderdata.decorate) {
+             for (auto const& wd : pWindow->presentation().decorations()) {
+                 if (wd->getDecorationLayer() != DECORATION_LAYER_OVER)
+@@ -2351,6 +2397,21 @@
+         return;
+     }
+ 
++    // bar-slide-pin.patch: freeze the terminals the bar's slide is resizing,
++    // once each, before this frame's render (a snapshot is a render of its own)
++    std::erase_if(s_barFreezes, [](const SBarFreeze& f) { return !f.monitor || !barFreezeWanted(f.window.lock()); });
++    for (auto const& w : Desktop::windowState()->windows()) {
++        if (w->m_monitor.lock() != pMonitor || !barFreezeWanted(w) || !shouldRenderWindow(w, pMonitor))
++            continue;
++        if (std::ranges::any_of(s_barFreezes, [&w](const SBarFreeze& f) { return f.window.lock() == w; }))
++            continue;
++        if (const auto FB = makeSnapshotFB(w); FB) {
++            CBox box = {w->position(IGeometric::GEOMETRIC_CURRENT) - pMonitor->m_position, w->size(IGeometric::GEOMETRIC_CURRENT)};
++            box.scale(pMonitor->m_scale).round();
++            s_barFreezes.push_back({w, pMonitor, FB, box});
++        }
++    }
++
+     if (*PDEBUGOVERLAY == 1)
+         Debug::overlay()->frameData(pMonitor);
+ 
+--- a/src/desktop/view/window/Window.cpp
++++ b/src/desktop/view/window/Window.cpp
+@@ -1151,6 +1151,15 @@
+     if (animvar->m_Context.pWindow) {
+         animvar->m_Context.pWindow->presentation().setAnimatingIn(false);
+ 
++        // bar-slide-pin.patch: the other of position / size too, when it isn't
++        // moving. A window opened with only a move (a slide, "popin 100%") kept
++        // its size on windowsIn, so its first resize missed the bar's curve.
++        const auto WINDOWSMOVE = Config::animationTree()->getAnimationPropertyConfig("windowsMove");
++        if (!animvar->m_Context.pWindow->positionAnimation()->isBeingAnimated())
++            animvar->m_Context.pWindow->positionAnimation()->setConfig(WINDOWSMOVE);
++        if (!animvar->m_Context.pWindow->sizeAnimation()->isBeingAnimated())
++            animvar->m_Context.pWindow->sizeAnimation()->setConfig(WINDOWSMOVE);
++
+         if (!animvar->m_Context.pWindow->positionAnimation()->isBeingAnimated() && !animvar->m_Context.pWindow->sizeAnimation()->isBeingAnimated()) {
+             animvar->m_Context.pWindow->effects().reset();
+         }

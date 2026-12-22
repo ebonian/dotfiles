@@ -1,0 +1,154 @@
+dotfiles patch: a layer with a "slide" animation rule (hl.layer_rule
+animation = "slide ...") leaves the screen over its edge under a fullscreen
+window, and comes back after it, instead of fading out and in. Drawn offset
+by an animated amount on the windows' move motion (windowsMove), so it moves
+with the window growing to fullscreen and starts in the same frame. Every
+place Hyprland hides or shows a top layer for fullscreen goes through
+CLayerSurface::setFullscreenAlpha(); layers without a slide rule fade as
+before. The rounded screen corners (eww corner_*) use it.
+
+diff -ru a/src/animation/WorkspaceAnimationController.cpp b/src/animation/WorkspaceAnimationController.cpp
+--- a/src/animation/WorkspaceAnimationController.cpp	2026-12-22 15:59:29.503875299 +0700
++++ b/src/animation/WorkspaceAnimationController.cpp	2026-12-22 15:59:54.590446596 +0700
+@@ -204,9 +204,9 @@
+         for (auto const& ls : PMONITOR->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_TOP]) {
+             // We have an FS window - if LAYER_FLAG_ABOVE_FULLSCREEN is set, the layer is allowed above fullscreen window (maximised too in any case)
+             if (!(ls->m_flags & LAYER_FLAG_ABOVE_FULLSCREEN))
+-                *ls->alpha()[LS_ALPHA_FADE] = (FULLSCREEN && FS_MODE_INTERNAL != Fullscreen::FSMODE_MAXIMIZED) ? 0.F : 1.F;
++                ls->setFullscreenAlpha((FULLSCREEN && FS_MODE_INTERNAL != Fullscreen::FSMODE_MAXIMIZED) ? 0.F : 1.F);
+             else
+-                *ls->alpha()[LS_ALPHA_FADE] = 1.F;
++                ls->setFullscreenAlpha(1.F);
+         }
+     }
+ }
+@@ -243,7 +243,7 @@
+ 
+     if (ws == PMONITOR->m_activeWorkspace || ws == PMONITOR->m_activeSpecialWorkspace) {
+         for (auto const& ls : PMONITOR->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_TOP]) {
+-            *ls->alpha()[LS_ALPHA_FADE] = fade;
++            ls->setFullscreenAlpha(fade);
+         }
+     }
+ }
+diff -ru a/src/desktop/view/LayerSurface.cpp b/src/desktop/view/LayerSurface.cpp
+--- a/src/desktop/view/LayerSurface.cpp	2026-12-22 15:59:29.466976029 +0700
++++ b/src/desktop/view/LayerSurface.cpp	2026-12-22 15:59:54.590310811 +0700
+@@ -40,6 +40,8 @@
+     Animation::mgr()->createAnimation(0.f, pLS->m_alpha.get(LS_ALPHA_FADE), Config::animationTree()->getAnimationPropertyConfig("fadeLayersIn"), pLS, AVARDAMAGE_ENTIRE);
+     Animation::mgr()->createAnimation(Vector2D(0, 0), pLS->positionAnimation(), Config::animationTree()->getAnimationPropertyConfig("layersIn"), pLS, AVARDAMAGE_ENTIRE);
+     Animation::mgr()->createAnimation(Vector2D(0, 0), pLS->sizeAnimation(), Config::animationTree()->getAnimationPropertyConfig("layersIn"), pLS, AVARDAMAGE_ENTIRE);
++    // dotfiles patch: moves with the windows, as they grow to fullscreen or back
++    Animation::mgr()->createAnimation(0.f, pLS->m_fsSlide, Config::animationTree()->getAnimationPropertyConfig("windowsMove"), pLS, AVARDAMAGE_ENTIRE);
+ 
+     pLS->registerCallbacks();
+ 
+@@ -74,6 +76,31 @@
+         if (m_ruleApplicator->dimAround().valueOrDefault() && m_monitor)
+             g_pHyprRenderer->damageMonitor(m_monitor.lock());
+     });
++    // drawn away from its box: damage what it passes over
++    m_fsSlide->setUpdateCallback([this](auto) {
++        if (m_monitor)
++            g_pHyprRenderer->damageMonitor(m_monitor.lock());
++    });
++}
++
++bool CLayerSurface::slidesForFullscreen() const {
++    return m_ruleApplicator && m_ruleApplicator->animationStyle().valueOr("").starts_with("slide");
++}
++
++void CLayerSurface::setFullscreenAlpha(float alpha) {
++    if (slidesForFullscreen())
++        *m_fsSlide = 1.F - alpha;
++    else
++        *m_alpha.get(LS_ALPHA_FADE) = alpha;
++}
++
++Vector2D CLayerSurface::fullscreenSlideOffset() const {
++    const float AMOUNT = m_fsSlide ? m_fsSlide->value() : 0.F;
++    if (AMOUNT <= 0.F)
++        return {};
++    // where its slide-out animation would end, off its screen edge
++    const auto OUT = m_animationController.animateOut();
++    return (OUT.pos.to - m_geometry.pos()) * AMOUNT;
+ }
+ 
+ CLayerSurface::CLayerSurface(SP<CLayerShellResource> resource_) : IView(CWLSurface::create()), m_layerSurface(resource_), m_animationController(this), m_alpha(LS_ALPHA_LAST) {
+@@ -239,7 +266,11 @@
+     m_alpha.get(LS_ALPHA_FADE)->setConfig(Config::animationTree()->getAnimationPropertyConfig("fadeLayersIn"));
+ 
+     // Only top layers should be hidden by a fullscreen window.
+-    if (!isHiddenByFullscreen(PMONITOR))
++    if (slidesForFullscreen()) {
++        // dotfiles patch: it opens as usual, but off screen if hidden
++        m_fsSlide->setValueAndWarp(isHiddenByFullscreen(PMONITOR) ? 1.F : 0.F);
++        m_animationController.apply(m_animationController.animateIn());
++    } else if (!isHiddenByFullscreen(PMONITOR))
+         m_animationController.apply(m_animationController.animateIn());
+ 
+     IPC::Socket2::sock()->postEvent({.event = "openlayer", .data = m_namespace});
+@@ -363,7 +394,7 @@
+                 m_flags &= ~LAYER_FLAG_ABOVE_FULLSCREEN;
+ 
+             // if in fullscreen, only top layers that are not allowed above it are hidden.
+-            *m_alpha.get(LS_ALPHA_FADE) = isHiddenByFullscreen(PMONITOR) ? 0.F : 1.F;
++            setFullscreenAlpha(isHiddenByFullscreen(PMONITOR) ? 0.F : 1.F);
+ 
+             if (m_layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND || m_layer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)
+                 PMONITOR->m_blurFBDirty = true; // so that blur is recalc'd
+diff -ru a/src/desktop/view/LayerSurface.hpp b/src/desktop/view/LayerSurface.hpp
+--- a/src/desktop/view/LayerSurface.hpp	2026-12-22 15:59:29.467004222 +0700
++++ b/src/desktop/view/LayerSurface.hpp	2026-12-22 15:59:54.589809760 +0700
+@@ -64,6 +64,17 @@
+         bool                                                      shouldBlur() const;
+         bool                                                      isHiddenByFullscreen(const PHLMONITOR& monitor) const;
+ 
++        // dotfiles patch (layer-fullscreen-slide.patch): a layer with a
++        // "slide" animation rule leaves the screen over its edge under a
++        // fullscreen window instead of fading out. setFullscreenAlpha() stands
++        // in for setting the fade alpha wherever fullscreen hides or shows a
++        // layer; m_fsSlide is how far out it is (0 in place, 1 off screen),
++        // and fullscreenSlideOffset() the offset it's drawn at.
++        bool                                                      slidesForFullscreen() const;
++        void                                                      setFullscreenAlpha(float alpha);
++        Vector2D                                                  fullscreenSlideOffset() const;
++        PHLANIMVAR<float>                                         m_fsSlide;
++
+         LayerFlags                                                m_flags = LAYER_FLAG_NONE;
+ 
+         // the header providing the enum type cannot be imported here
+diff -ru a/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp b/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp
+--- a/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp	2026-12-22 15:59:29.473409111 +0700
++++ b/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp	2026-12-22 15:59:54.590592160 +0700
+@@ -140,7 +140,7 @@
+         (!FSWINDOW || !Fullscreen::controller()->layoutManagedFS(FSWINDOW) || (SPACE && SPACE->algorithm() && Fullscreen::controller()->hasFullscreen(WORKSPACE, true)));
+ 
+     for (const auto& ls : MONITOR->m_layerSurfaceLayers[2]) {
+-        *ls->alpha()[Desktop::View::LS_ALPHA_FADE] = HIDE ? 0.F : 1.F;
++        ls->setFullscreenAlpha(HIDE ? 0.F : 1.F);
+     }
+ }
+ 
+@@ -205,7 +205,7 @@
+ 
+     if (INTERNAL_FS_MODE == Fullscreen::FSMODE_FULLSCREEN) {
+         for (auto const& ls : MONITOR->m_layerSurfaceLayers[2]) {
+-            *ls->alpha()[Desktop::View::LS_ALPHA_FADE] = 1.F;
++            ls->setFullscreenAlpha(1.F);
+         }
+     }
+     return true;
+diff -ru a/src/render/Renderer.cpp b/src/render/Renderer.cpp
+--- a/src/render/Renderer.cpp	2026-12-22 15:59:29.508106606 +0700
++++ b/src/render/Renderer.cpp	2026-12-22 15:59:54.590958328 +0700
+@@ -1121,7 +1121,8 @@
+ 
+     TRACY_GPU_ZONE("RenderLayer");
+ 
+-    const auto                       REALPOS = pLayer->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
++    // dotfiles patch: + a fullscreen window's slide (layer-fullscreen-slide.patch)
++    const auto                       REALPOS = pLayer->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + pLayer->fullscreenSlideOffset();
+     const auto                       REALSIZ = pLayer->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+ 
+     CSurfacePassElement::SRenderData renderdata = {pMonitor, time, REALPOS};
